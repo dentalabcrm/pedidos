@@ -6594,64 +6594,66 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
   bd.className = 'pwfin-backdrop';
   bd.innerHTML = `
     <div style="background:var(--panel);${_pedidoFullAmplio ? 'border-radius:0;width:100vw;max-width:none;height:100vh;max-height:100vh;' : 'border-radius:18px;width:100%;max-width:640px;max-height:92vh;'}display:flex;flex-direction:column;position:relative;">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap;">
-        <h2 style="margin:0;font-size:17px;font-weight:800;color:var(--text);">${_esPresu ? '📄 Presupuesto' : '🛒 Tu pedido'}</h2>
-        ${(esAdmin && typeof _cotizTabsHTML === 'function') ? `<div style="flex-basis:100%;order:5;">${_cotizTabsHTML()}</div>` : ''}
+      <div class="pf-head" style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;">${_esPresu ? '📄 Presupuesto' : '🛒 Tu pedido'}</h2>
+        ${(esAdmin && typeof _cotizTabsHTML === 'function') ? `<div style="flex:1;min-width:120px;">${_cotizTabsHTML()}</div>` : ''}
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           ${esAdmin ? `<div style="display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:2px;">
             <button onclick="_pedidoCambiarModo('pedido')" style="border:none;border-radius:6px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;background:${_pedidoFullModo === 'pedido' ? 'var(--panel)' : 'transparent'};color:${_pedidoFullModo === 'pedido' ? 'var(--text)' : 'var(--text3)'};">🛒 Pedido</button>
             <button onclick="_pedidoCambiarModo('presupuesto')" style="border:none;border-radius:6px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;background:${_pedidoFullModo === 'presupuesto' ? 'var(--panel)' : 'transparent'};color:${_pedidoFullModo === 'presupuesto' ? 'var(--text)' : 'var(--text3)'};">📄 Presupuesto</button>
           </div>` : ''}
-          ${esAdmin ? `<button id="pedido-recortar-btn" onclick="_pedidoToggleRecorte()" style="
+          ${esAdmin ? `<button id="pedido-recortar-btn" onclick="_pedidoToggleRecorte()" title="Recortar" style="
             background:var(--panel2);color:var(--text2);border:1px solid var(--border);border-radius:8px;
-            padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;
-          ">✂️ Recortar</button>` : ''}
-          <button onclick="_pedidoToggleAmplio()" title="${_pedidoFullAmplio ? 'Volver a la ventana chica' : 'Ocupar toda la pantalla (se ven más productos juntos para capturar)'}" style="
+            padding:5px 9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;
+          ">✂️</button>` : ''}
+          <button onclick="_pedidoToggleAmplio()" title="${_pedidoFullAmplio ? 'Reducir: volver a la ventana chica' : 'Ampliar: ocupar toda la pantalla (se ven más productos juntos para capturar)'}" style="
             background:var(--panel2);color:var(--text2);border:1px solid var(--border);border-radius:8px;
-            padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;
-          ">${_pedidoFullAmplio ? '🗗 Reducir' : '⛶ Ampliar'}</button>
-          <button onclick="document.getElementById('pedido-full-backdrop')?.remove()" style="
-            width:34px;height:34px;border-radius:50%;background:var(--panel2);color:var(--text2);border:none;
+            padding:5px 9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;
+          ">${_pedidoFullAmplio ? '🗗' : '⛶'}</button>
+          <button onclick="document.getElementById('pedido-full-backdrop')?.remove()" title="Cerrar" style="
+            width:30px;height:30px;border-radius:50%;background:var(--panel2);color:var(--text2);border:none;
             font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;
           ">✕</button>
         </div>
       </div>
-      ${_esPresu ? `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 20px 0;">
-        <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text2);cursor:pointer;">
-          <input type="checkbox" id="pedido-presu-mostrar-total" ${_pedidoFullMostrarTotal ? 'checked' : ''} onchange="_pedidoToggleMostrarTotal(this.checked)" style="width:15px;height:15px;cursor:pointer;">
-          Mostrar el total
+      ${_esPresu ? `<div style="display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:7px 16px 0;">
+        <label title="Mostrar el total" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="pedido-presu-mostrar-total" ${_pedidoFullMostrarTotal ? 'checked' : ''} onchange="_pedidoToggleMostrarTotal(this.checked)" style="width:14px;height:14px;cursor:pointer;">
+          Total
         </label>
-        <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text2);cursor:pointer;">
-          <input type="checkbox" id="pedido-presu-mostrar-forma-pago" ${_pedidoFullMostrarFormaPago ? 'checked' : ''} onchange="_pedidoToggleMostrarFormaPago(this.checked)" style="width:15px;height:15px;cursor:pointer;">
-          Mostrar forma de pago
+        <label title="Mostrar forma de pago" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="pedido-presu-mostrar-forma-pago" ${_pedidoFullMostrarFormaPago ? 'checked' : ''} onchange="_pedidoToggleMostrarFormaPago(this.checked)" style="width:14px;height:14px;cursor:pointer;">
+          Forma de pago
         </label>
-        ${(esAdmin && _adminVistaPrecio === 'normal') ? `<label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text2);cursor:pointer;" title="Muestra en cada producto el precio de Lista 1 (Contado) y de Lista 2 (Tarjeta), y los dos totales">
-          <input type="checkbox" id="pedido-presu-dos-listas" ${_pedidoFullDosListas ? 'checked' : ''} onchange="_pedidoToggleDosListas(this.checked)" style="width:15px;height:15px;cursor:pointer;">
-          Mostrar Lista 1 y Lista 2
+        ${(esAdmin && _adminVistaPrecio === 'normal') ? `<label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;" title="Mostrar Lista 1 y Lista 2: en cada producto el precio de Lista 1 (Contado) y de Lista 2 (Tarjeta), y los dos totales">
+          <input type="checkbox" id="pedido-presu-dos-listas" ${_pedidoFullDosListas ? 'checked' : ''} onchange="_pedidoToggleDosListas(this.checked)" style="width:14px;height:14px;cursor:pointer;">
+          Lista 1 y 2
         </label>` : ''}
-        <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text2);">
-          Orden:
-          <select onchange="_pedidoCambiarOrden(this.value)" style="border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;background:var(--panel);color:var(--text);cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap;">
+          Orden
+          <select onchange="_pedidoCambiarOrden(this.value)" style="border:1px solid var(--border);border-radius:6px;padding:3px 6px;font-size:11.5px;background:var(--panel);color:var(--text);cursor:pointer;">
             <option value="original" ${_pedidoFullOrden === 'original' ? 'selected' : ''}>Original</option>
             <option value="precio_asc" ${_pedidoFullOrden === 'precio_asc' ? 'selected' : ''}>Precio: menor a mayor</option>
             <option value="precio_desc" ${_pedidoFullOrden === 'precio_desc' ? 'selected' : ''}>Precio: mayor a menor</option>
             <option value="manual" ${_pedidoFullOrden === 'manual' ? 'selected' : ''}>Manual (con flechitas)</option>
           </select>
         </label>
+        <span id="pedido-full-yqc-slot" style="margin-left:auto;"></span>
  </div>` : ''}
-      ${_esPresu ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 20px 0;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--text2);flex:1;min-width:200px;">Cliente
-          <input type="text" id="pedido-presu-cliente" value="${escHtml(_presuDatosCliente().nombre)}" placeholder="Nombre y apellido / razón social" oninput="_presuClienteNombre=this.value" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12.5px;background:var(--panel);color:var(--text);">
+      ${_esPresu ? `<div style="display:flex;align-items:flex-start;gap:6px 10px;flex-wrap:wrap;padding:7px 16px 6px;">
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);flex:1 1 170px;min-width:150px;">Cliente
+          <input type="text" id="pedido-presu-cliente" value="${escHtml(_presuDatosCliente().nombre)}" placeholder="Nombre / razón social" oninput="_presuClienteNombre=this.value" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:12px;background:var(--panel);color:var(--text);">
         </label>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--text2);">CUIT / DNI
-          <input type="text" id="pedido-presu-dni" inputmode="numeric" value="${escHtml(_presuDatosCliente().dni)}" placeholder="Sin puntos ni guiones" oninput="_presuClienteDni=this.value" style="width:170px;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12.5px;background:var(--panel);color:var(--text);">
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap;">CUIT
+          <input type="text" id="pedido-presu-dni" inputmode="numeric" value="${escHtml(_presuDatosCliente().dni)}" placeholder="CUIT / DNI" title="CUIT / DNI, sin puntos ni guiones" oninput="_presuClienteDni=this.value" style="width:115px;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:12px;background:var(--panel);color:var(--text);">
         </label>
-        <label style="display:flex;align-items:flex-start;gap:6px;font-size:12.5px;font-weight:600;color:var(--text2);flex-basis:100%;" title="Aparecen al pie del presupuesto">Condiciones
-          <textarea id="pedido-presu-condiciones" rows="${Math.min(4, Math.max(1, (_presuCondiciones || '').split('\n').length))}" placeholder="Condiciones comerciales (salen al pie del presupuesto). Se completan solas al arrastrar el PDF." oninput="_presuCondiciones=this.value" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12.5px;line-height:1.4;background:var(--panel);color:var(--text);resize:vertical;font-family:inherit;">${escHtml(_presuCondiciones || '')}</textarea>
+        <label style="display:flex;align-items:flex-start;gap:5px;font-size:12px;font-weight:600;color:var(--text2);flex:2 1 220px;min-width:200px;" title="Condiciones comerciales: aparecen al pie del presupuesto. Se completan solas al arrastrar el PDF.">
+          <span style="padding-top:5px;">Condiciones</span>
+          <textarea id="pedido-presu-condiciones" rows="${Math.min(4, Math.max(1, (_presuCondiciones || '').split('\n').length))}" placeholder="Salen al pie del presupuesto" onfocus="this.rows=Math.max(this.rows,3)" onblur="this.rows=Math.min(4,Math.max(1,this.value.split('\n').length))" oninput="_presuCondiciones=this.value" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:12px;line-height:1.4;background:var(--panel);color:var(--text);resize:vertical;font-family:inherit;">${escHtml(_presuCondiciones || '')}</textarea>
         </label>
-        ${_presuHayMensajeEnvio() ? `<button onclick="presuAbrirMensajeEnvio()" title="Mensaje para confirmarle el envío al cliente (Envío Dentalab detectado en el PDF)" style="padding:7px 12px;background:#10b981;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📲 Mensaje al cliente</button>` : ''}
+        ${_presuHayMensajeEnvio() ? `<button onclick="presuAbrirMensajeEnvio()" title="Mensaje para confirmarle el envío al cliente (Envío Dentalab detectado en el PDF)" style="padding:5px 10px;background:#10b981;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📲 Mensaje al cliente</button>` : ''}
       </div>` : ''}
-      <div id="pedido-full-body" style="overflow-y:auto;padding:4px 20px;flex:1;">${_pedidoFullAmplio ? `<div class="pf-cols" style="column-width:480px;column-gap:28px;">${filas}</div>` : filas}</div>
+      <div id="pedido-full-body" style="overflow-y:auto;padding:4px 16px;flex:1;">${_pedidoFullAmplio ? `<div class="pf-cols" style="column-width:480px;column-gap:28px;">${filas}</div>` : filas}</div>
       <div id="pedido-full-footer" style="padding:16px 20px;border-top:1px solid var(--border);">
         ${_mostrarPanelEnvio ? `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:var(--panel2);">
           <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
@@ -11466,6 +11468,13 @@ document.addEventListener('keydown', (e) => {
   #yqc-add-bar .t{font-size:12.5px;font-weight:800;color:#3730a3}
   #yqc-add-bar input{width:210px;border:1px solid #a5b4fc;border-radius:7px;padding:6px 9px;font-size:13px;background:#fff;color:#0f172a}
   #yqc-add-bar .o{font-size:12px;color:#64748b}
+  /* Más compacta, para que entren más productos en pantalla completa */
+  #yqc-add-bar{margin:6px 16px 0;padding:5px 10px;gap:6px}
+  #yqc-add-bar .t{font-size:12px}
+  #yqc-add-bar input{width:170px;padding:4px 8px;font-size:12px}
+  #yqc-add-bar .yqc-btn{padding:5px 10px !important;font-size:12px !important}
+  #yqc-add-bar.en-fila{margin:0;padding:3px 6px;border-radius:8px}
+  #yqc-add-bar.en-fila input{width:150px}
   .yqc-conf .yqc-m{width:min(520px,100%)}
   .yqc-conf-txt{white-space:pre-wrap;font-size:13.5px;line-height:1.5}
   .yqc-conf-in{width:100%;box-sizing:border-box;margin-top:10px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px}
@@ -12420,7 +12429,9 @@ document.addEventListener('keydown', (e) => {
       <button type="button" class="yqc-btn azul" id="yqc-add-go" title="Agrega los productos (y el envío, si tiene) a ese pedido">Cargar artículos</button>
       <span class="o">o</span>
       <button type="button" class="yqc-btn sec chico" id="yqc-add-nuevo" title="Crear un pedido nuevo en Yiqi con estos productos">📤 Pedido nuevo</button>`;
-    body.parentNode.insertBefore(bar, body);
+    const slot = $('pedido-full-yqc-slot');
+    if (slot) { bar.classList.add('en-fila'); bar.querySelector('.t').textContent = '📥 Yiqi'; slot.appendChild(bar); }
+    else body.parentNode.insertBefore(bar, body);
     $('yqc-add-n').addEventListener('input', e => { _agregarNro = e.target.value; });
     $('yqc-add-n').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); agregarAPedido($('yqc-add-go')); } });
     $('yqc-add-go').onclick = () => agregarAPedido($('yqc-add-go'));
@@ -17803,6 +17814,9 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
 </script>
 <style>
   .cotiz-bar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:10px 0 6px; }
+  .pf-head .cotiz-bar{ margin:0; gap:5px; }
+  .pf-head .cotiz-tab{ padding:3px 5px 3px 9px; font-size:11.5px; }
+  .pf-head .cotiz-nuevo{ padding:3px 9px; font-size:11.5px; }
   .cotiz-tab{ display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:5px 6px 5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--panel2); color:var(--text2); font-size:12px; font-weight:700; cursor:pointer; user-select:none; }
   .cotiz-tab:hover{ border-color:var(--accent, #0284c7); }
   .cotiz-tab.act{ background:var(--accent, #0284c7); border-color:var(--accent, #0284c7); color:#fff; }
