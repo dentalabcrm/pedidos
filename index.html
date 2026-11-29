@@ -17906,7 +17906,24 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   const LS_HIST = 'dentalab_hist_cliente_v1', TTL = 6 * 3600e3;
   window._presuClienteYiqi = null;   // { id, n, cuit }
   let _hist = null;                  // { id, n, pedidos, porSku: { sku: {veces, ult, qty} }, topPorSub: { sub: sku } }
-  let _cargando = null, _lista = [], _sel = -1, _tBus = null, _tokBus = 0;
+  let _cargando = null, _lista = [], _sel = -1, _tBus = null, _tokBus = 0, _err = null;
+  // Búsqueda de clientes en Yiqi: palabra por palabra en nombre y razón social (o por CUIT si es un número).
+  // A diferencia del buscador de "Pedido nuevo", si Yiqi da error lo muestra en vez de decir "sin coincidencias".
+  async function buscar(txt){
+    const Q = window._yqcQuery;
+    const cols = [{ field: 'CLIE_NOMBRE', title: 'Nombre' }, { field: 'CLIE_RAZON_SOCIAL', title: 'Razón' }, { field: 'CLIE_CUIT', title: 'CUIT' }, { field: 'CLIE_LOCALIDAD', title: 'Localidad' }];
+    const limpio = txt.replace(/[\s.\-]/g, '');
+    if (/^\d{7,}$/.test(limpio)) { const j = await Q('CLIENTE', { page: 1, pageSize: 20, columns: cols, filters: [{ columnName: 'CLIE_CUIT', operator: 'LIKE', value: limpio }] }); return (j && j.data) || []; }
+    const pal = txt.trim().split(/\s+/).filter(w => w.length >= 2).slice(0, 5);
+    if (!pal.length) return [];
+    const porCampo = campo => Q('CLIENTE', { page: 1, pageSize: 25, columns: cols, filters: pal.map(w => ({ columnName: campo, operator: 'LIKE', value: w })) }).then(j => (j && j.data) || []);
+    const res = await Promise.allSettled([porCampo('CLIE_NOMBRE'), porCampo('CLIE_RAZON_SOCIAL')]);
+    const ok = res.filter(x => x.status === 'fulfilled');
+    if (!ok.length) throw res[0].reason;
+    const vistos = new Set(), out = [];
+    ok.forEach(x => x.value.forEach(c => { const id = c.id || c.ID; if (!vistos.has(id)) { vistos.add(id); c.id = id; out.push(c); } }));
+    return out;
+  }
   const esc = x => (typeof escHtml === 'function' ? escHtml(x) : String(x));
   const fmtF = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : ''; };
   const avisar = (m, t) => { try { if (typeof showToast === 'function') showToast(m, t || 'ok'); } catch (e) {} };
@@ -18032,6 +18049,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     d.style.cssText = `position:fixed;left:${r.left}px;top:${r.bottom + 3}px;width:${Math.max(r.width, 320)}px;z-index:100003;`;
     d.innerHTML = cargando ? `<div class="ch-cli-it ch-cli-msg">Buscando en Yiqi…</div>`
       : (_lista.length ? _lista.map((c, i) => `<div class="ch-cli-it${i === _sel ? ' sel' : ''}" onmousedown="event.preventDefault();_chElegir(${i})"><b>${esc(c.CLIE_NOMBRE || c.CLIE_RAZON_SOCIAL || '')}</b>${c.CLIE_RAZON_SOCIAL && c.CLIE_RAZON_SOCIAL !== c.CLIE_NOMBRE ? ` <small>· ${esc(c.CLIE_RAZON_SOCIAL)}</small>` : ''}<br><small>${esc(c.CLIE_CUIT || 'sin CUIT')}${c.CLIE_LOCALIDAD ? ' · ' + esc(c.CLIE_LOCALIDAD) : ''}</small></div>`).join('')
+        : _err ? `<div class="ch-cli-it ch-cli-msg" style="color:#b91c1c">⚠ ${_err.login ? 'Falta iniciar sesión en Yiqi en este navegador: abrí "Pedido nuevo" una vez, iniciá sesión y volvé a escribir el nombre.' : 'No se pudo buscar en Yiqi: ' + esc(String(_err.message || _err).slice(0, 160))}</div>`
         : `<div class="ch-cli-it ch-cli-msg">Sin coincidencias en Yiqi (podés dejar el nombre igual)</div>`);
   }
   window._chCliInput = function(inp){
@@ -18042,9 +18060,10 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     if (v.length < 3 || typeof window._yqcBuscarClientes !== 'function' || !esAdminCatalogo()) { window._chCerrarLista(); return; }
     _tBus = setTimeout(async () => {
       const tok = ++_tokBus; pintarLista(inp, true);
-      let r = []; try { r = await window._yqcBuscarClientes(v); } catch (e) {}
+      let r = [], err = null;
+      try { r = await buscar(v); } catch (e) { err = e; console.warn('[habituales] búsqueda de clientes', e); }
       if (tok !== _tokBus || document.activeElement !== inp) return;
-      _lista = r.slice(0, 8); _sel = _lista.length ? 0 : -1; pintarLista(inp, false);
+      _lista = r.slice(0, 8); _sel = _lista.length ? 0 : -1; _err = err; pintarLista(inp, false);
     }, 350);
   };
   window._chCliTecla = function(e, inp){
