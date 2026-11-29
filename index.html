@@ -6596,6 +6596,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
     <div style="background:var(--panel);${_pedidoFullAmplio ? 'border-radius:0;width:100vw;max-width:none;height:100vh;max-height:100vh;' : 'border-radius:18px;width:100%;max-width:640px;max-height:92vh;'}display:flex;flex-direction:column;position:relative;">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap;">
         <h2 style="margin:0;font-size:17px;font-weight:800;color:var(--text);">${_esPresu ? '📄 Presupuesto' : '🛒 Tu pedido'}</h2>
+        ${(esAdmin && typeof _cotizTabsHTML === 'function') ? `<div style="flex-basis:100%;order:5;">${_cotizTabsHTML()}</div>` : ''}
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           ${esAdmin ? `<div style="display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:2px;">
             <button onclick="_pedidoCambiarModo('pedido')" style="border:none;border-radius:6px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;background:${_pedidoFullModo === 'pedido' ? 'var(--panel)' : 'transparent'};color:${_pedidoFullModo === 'pedido' ? 'var(--text)' : 'var(--text3)'};">🛒 Pedido</button>
@@ -7813,6 +7814,7 @@ function renderPrincipal(){
           <button id="btn-vaciar-carrito" class="btn-vaciar-carrito" onclick="confirmarVaciarCarrito()" style="display:none;" title="Vaciar todo el carrito">🗑 Vaciar carrito</button>
         </div>
       </div>
+      <div id="cotiz-tabs"></div>
       <div id="carrito-items"></div>
       <div class="totales">
         <div class="row"><span>Total</span><span id="carrito-total">$0</span></div>
@@ -12013,6 +12015,7 @@ document.addEventListener('keydown', (e) => {
         } catch (e) { console.warn('[yiqi-cat] no se pudo buscar el N° del pedido', e); }
       }
       try { localStorage.setItem(LS_ULTIMO, JSON.stringify({ id: newId, numero, ts: Date.now(), firma: firma(nombreClienteSugerido(), items) })); } catch (e) {}
+      try { if (typeof window._cotizMarcarYiqi === 'function') window._cotizMarcarYiqi(numero || ('ID ' + newId)); } catch (eCz) {}
       mostrarExito(newId, numero, totalYiqi, tot, envMsg, excl, datosMail);
       actualizarBarra();
     } catch (e) {
@@ -17613,5 +17616,196 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   }, true);
 })();
 </script>
+
+<script>
+// ══ Cotización múltiple (solo admin) ══════════════════════════════════════════════════
+// Varios presupuestos abiertos a la vez, como pestañas arriba de "Tu pedido". Cada pestaña
+// guarda su propio carrito, cliente/CUIT, condiciones, envío, mensaje al cliente, lista de
+// precios y opciones de pantalla completa. El presupuesto de la pestaña activa vive en las
+// variables de siempre (carrito, _presuClienteNombre, etc.), así todo lo demás (PDF, Ver como
+// Presupuesto, Pedido nuevo en Yiqi, mail al depósito) funciona igual sin cambios.
+// Se guardan en esta computadora (localStorage). Los precios y descuentos puestos a mano
+// quedan en cada pestaña solo mientras la página está abierta: al recargar vuelven al catálogo.
+(function(){
+  const LS_COTIZ = 'dentalab_cotizaciones_v1';
+  let _st = null;            // { activa: id, lista: [{ id, n, yiqi, snap }] }
+  const _mem = {};           // id → { manuales, descItem, descGlobal } (no se guarda)
+  let _iniciado = false, _tGuardar = null;
+
+  const nuevoId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const leerLS = () => { try { const j = JSON.parse(localStorage.getItem(LS_COTIZ) || 'null'); return (j && Array.isArray(j.lista) && j.lista.length) ? j : null; } catch (e) { return null; } };
+  const guardarLS = () => { try { if (_st) localStorage.setItem(LS_COTIZ, JSON.stringify(_st)); } catch (e) {} };
+  const tab = id => _st && _st.lista.find(t => t.id === id);
+
+  function capturar(){
+    const datos = {};
+    try { LS_CAMPOS_DATOS.forEach(id => { const el = document.getElementById(id); if (el) datos[id] = el.value; }); } catch (e) {}
+    return {
+      carrito: Array.from(carrito.entries()),
+      orden: (_pedidoOrdenManual || []).slice(),
+      lista: listaActiva || null,
+      cliente: _presuClienteNombre || '', dni: _presuClienteDni || '',
+      cond: _presuCondiciones || '', transp: _presuTransporte || '', msg: _presuMsgEnvio || null,
+      envio: window._envioDesdePedido ? Object.assign({}, window._envioDesdePedido) : null,
+      envAdmin: Object.assign({}, _pedidoEnvioAdmin),
+      modo: _pedidoFullModo, mTotal: _pedidoFullMostrarTotal, mFP: _pedidoFullMostrarFormaPago, dual: _pedidoFullDosListas,
+      datos
+    };
+  }
+  function capturarMem(){
+    return { manuales: Array.from(_preciosManualesCarrito.entries()), descItem: Array.from(_descItemCarrito.entries()), descGlobal: Object.assign({}, _descGlobalCarrito) };
+  }
+  function aplicar(sn, mem){
+    sn = sn || {};
+    carrito.clear();
+    (sn.carrito || []).forEach(([sku, q]) => { if (catalogoBySku.has(sku) && Number(q) > 0) carrito.set(sku, Number(q)); });
+    _pedidoOrdenManual = Array.isArray(sn.orden) ? sn.orden.slice() : [];
+    _presuClienteNombre = sn.cliente || ''; _presuClienteDni = sn.dni || '';
+    _presuCondiciones = sn.cond || ''; _presuTransporte = sn.transp || ''; _presuMsgEnvio = sn.msg || null;
+    window._envioDesdePedido = sn.envio ? Object.assign({}, sn.envio) : null;
+    _pedidoEnvioAdmin = Object.assign({ activo: false, tipo: 'Envío a domicilio', costo: '', editando: false }, sn.envAdmin || {});
+    if (sn.modo) _pedidoFullModo = sn.modo;
+    _pedidoFullMostrarTotal = sn.mTotal !== false; _pedidoFullMostrarFormaPago = sn.mFP !== false; _pedidoFullDosListas = !!sn.dual;
+    try { LS_CAMPOS_DATOS.forEach(id => { const el = document.getElementById(id); if (el) el.value = (sn.datos && sn.datos[id]) || ''; }); _guardarDatosLS(); } catch (e) {}
+    _preciosManualesCarrito.clear(); _descItemCarrito.clear();
+    _descGlobalCarrito.m = 'pct'; _descGlobalCarrito.v = 0;
+    if (mem) {
+      (mem.manuales || []).forEach(([k, v]) => _preciosManualesCarrito.set(k, v));
+      (mem.descItem || []).forEach(([k, v]) => _descItemCarrito.set(k, v));
+      if (mem.descGlobal) { _descGlobalCarrito.m = mem.descGlobal.m || 'pct'; _descGlobalCarrito.v = Number(mem.descGlobal.v) || 0; }
+    }
+    try { _guardarCarritoLS(); _guardarOrdenManualLS(); } catch (e) {}
+    if (sn.lista && sn.lista !== listaActiva && typeof elegirPagoInline === 'function') { try { elegirPagoInline(sn.lista); } catch (e) {} }
+  }
+  function refrescar(){
+    try { renderCarrito(); } catch (e) {}
+    try { if (typeof renderResultados === 'function') renderResultados(); } catch (e) {}
+    try { if (document.getElementById('pedido-full-backdrop')) abrirVistaCompletaPedido(true); } catch (e) {}
+  }
+  function guardarActiva(){
+    if (!_st || !esAdminCatalogo()) return;
+    const t = tab(_st.activa); if (!t) return;
+    t.snap = capturar(); _mem[t.id] = capturarMem();
+    guardarLS();
+  }
+  function iniciar(){
+    if (_iniciado || !esAdminCatalogo()) return;
+    if (typeof catalogoBySku === 'undefined' || !catalogoBySku.size) return; // esperar a que cargue el catálogo
+    _iniciado = true;
+    _st = leerLS();
+    if (!_st) { const id = nuevoId(); _st = { activa: id, lista: [{ id, yiqi: '', snap: capturar() }] }; guardarLS(); return; }
+    // Al abrir: el carrito ya lo restauró el catálogo; se recupera el resto (cliente, condiciones, envío…)
+    const t = tab(_st.activa) || _st.lista[0]; _st.activa = t.id;
+    const sn = t.snap || {};
+    if (!carrito.size && (sn.carrito || []).length) { aplicar(sn, null); }
+    else {
+      _presuClienteNombre = sn.cliente || ''; _presuClienteDni = sn.dni || '';
+      _presuCondiciones = sn.cond || ''; _presuTransporte = sn.transp || ''; _presuMsgEnvio = sn.msg || null;
+      if (sn.envio && !window._envioDesdePedido) window._envioDesdePedido = Object.assign({}, sn.envio);
+      _pedidoFullMostrarTotal = sn.mTotal !== false; _pedidoFullMostrarFormaPago = sn.mFP !== false; _pedidoFullDosListas = !!sn.dual;
+    }
+    setTimeout(refrescar, 0);
+  }
+  function nombre(t, i){
+    const sn = (t.id === _st.activa) ? { cliente: _presuClienteNombre, datos: { 'cf-nombre': document.getElementById('cf-nombre')?.value } } : (t.snap || {});
+    const n = (sn.cliente || (sn.datos && sn.datos['cf-nombre']) || '').trim();
+    return n || ('Presupuesto ' + (i + 1));
+  }
+  function cant(t){
+    if (t.id === _st.activa) return carrito.size;
+    return ((t.snap && t.snap.carrito) || []).length;
+  }
+  window._cotizTabsHTML = function(){
+    if (!esAdminCatalogo()) return '';
+    iniciar();
+    if (!_st) return '';
+    const esc = typeof escHtml === 'function' ? escHtml : (x => String(x));
+    const pills = _st.lista.map((t, i) => {
+      const act = t.id === _st.activa, n = nombre(t, i), c = cant(t);
+      const nCorto = n.length > 22 ? n.slice(0, 21) + '…' : n;
+      return `<span class="cotiz-tab${act ? ' act' : ''}" title="${esc(n)}${c ? ' · ' + c + ' producto' + (c !== 1 ? 's' : '') : ' · vacío'}${t.yiqi ? ' · cargado en Yiqi: ' + esc(t.yiqi) : ''}" onclick="_cotizIr('${t.id}')">
+        ${t.yiqi ? '<span class="cotiz-ok">✓</span>' : ''}<span class="cotiz-n">${esc(nCorto)}</span>${c ? `<span class="cotiz-c">${c}</span>` : ''}
+        <button class="cotiz-x" title="Cerrar este presupuesto" onclick="event.stopPropagation();_cotizCerrar('${t.id}')">✕</button></span>`;
+    }).join('');
+    return `<div class="cotiz-bar">${pills}<button class="cotiz-nuevo" onclick="_cotizNuevo()" title="Armar otro presupuesto sin perder este">＋ Nuevo</button></div>`;
+  };
+  function pintar(){
+    const el = document.getElementById('cotiz-tabs');
+    if (el) el.innerHTML = esAdminCatalogo() ? _cotizTabsHTML() : '';
+  }
+  window._cotizIr = function(id){
+    iniciar();
+    if (!_st || id === _st.activa || !tab(id)) return;
+    guardarActiva();
+    _st.activa = id; guardarLS();
+    const t = tab(id);
+    aplicar(t.snap, _mem[id]);
+    refrescar();
+  };
+  window._cotizNuevo = function(){
+    iniciar(); if (!_st) return;
+    guardarActiva();
+    const id = nuevoId();
+    _st.lista.push({ id, yiqi: '', snap: { carrito: [], lista: listaActiva, modo: 'presupuesto' } });
+    _st.activa = id; guardarLS();
+    aplicar(tab(id).snap, null);
+    refrescar();
+    try { if (typeof showToast === 'function') showToast('＋ Presupuesto nuevo — los otros quedan guardados en sus pestañas', 'ok'); } catch (e) {}
+  };
+  window._cotizCerrar = function(id){
+    iniciar(); const t = tab(id); if (!t) return;
+    const i = _st.lista.indexOf(t), c = cant(t);
+    if (c && !confirm(`¿Cerrar "${nombre(t, i)}"? Se borran sus ${c} producto${c !== 1 ? 's' : ''}.`)) return;
+    delete _mem[id];
+    _st.lista.splice(i, 1);
+    if (!_st.lista.length) { const nid = nuevoId(); _st.lista.push({ id: nid, yiqi: '', snap: { carrito: [], lista: listaActiva } }); }
+    if (_st.activa === id) {
+      const sig = _st.lista[Math.min(i, _st.lista.length - 1)];
+      _st.activa = sig.id; guardarLS();
+      aplicar(sig.snap, _mem[sig.id]);
+      refrescar();
+    } else { guardarLS(); pintar(); try { if (document.getElementById('pedido-full-backdrop')) abrirVistaCompletaPedido(true); } catch (e) {} }
+  };
+  window._cotizMarcarYiqi = function(numero){
+    iniciar(); const t = _st && tab(_st.activa); if (!t) return;
+    t.yiqi = String(numero || '✓'); guardarActiva(); pintar();
+  };
+  // Cada vez que se redibuja "Tu pedido": pestañas al día + guardar la activa (con una pausa corta)
+  const _rcOrig = renderCarrito;
+  renderCarrito = function(){
+    const r = _rcOrig.apply(this, arguments);
+    try {
+      if (esAdminCatalogo()) { iniciar(); pintar(); clearTimeout(_tGuardar); _tGuardar = setTimeout(guardarActiva, 400); }
+      else { const el = document.getElementById('cotiz-tabs'); if (el) el.innerHTML = ''; }
+    } catch (e) {}
+    return r;
+  };
+  window.addEventListener('beforeunload', () => { try { guardarActiva(); } catch (e) {} });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { guardarActiva(); } catch (e) {} } });
+  // Lo que se escribe en Cliente / CUIT / Condiciones también actualiza el nombre de la pestaña
+  document.addEventListener('input', e => {
+    const id = e.target && e.target.id;
+    if (id === 'pedido-presu-cliente' || id === 'cf-nombre' || id === 'pedido-presu-condiciones' || id === 'pedido-presu-dni') {
+      clearTimeout(_tGuardar); _tGuardar = setTimeout(() => { guardarActiva(); pintar(); }, 500);
+    }
+  }, true);
+  try { auth.onAuthStateChanged(() => setTimeout(() => { try { renderCarrito(); } catch (e) {} }, 600)); } catch (e) {}
+})();
+</script>
+<style>
+  .cotiz-bar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:10px 0 6px; }
+  .cotiz-tab{ display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:5px 6px 5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--panel2); color:var(--text2); font-size:12px; font-weight:700; cursor:pointer; user-select:none; }
+  .cotiz-tab:hover{ border-color:var(--accent, #0284c7); }
+  .cotiz-tab.act{ background:var(--accent, #0284c7); border-color:var(--accent, #0284c7); color:#fff; }
+  .cotiz-n{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cotiz-c{ font-size:10.5px; font-weight:800; padding:0 6px; border-radius:999px; background:rgba(0,0,0,.08); }
+  .cotiz-tab.act .cotiz-c{ background:rgba(255,255,255,.25); }
+  .cotiz-ok{ color:#10b981; font-weight:900; }
+  .cotiz-tab.act .cotiz-ok{ color:#bbf7d0; }
+  .cotiz-x{ border:none; background:transparent; color:inherit; opacity:.55; font-size:11px; cursor:pointer; padding:0 3px; line-height:1; }
+  .cotiz-x:hover{ opacity:1; }
+  .cotiz-nuevo{ border:1px dashed var(--border); background:transparent; color:var(--text2); border-radius:999px; padding:5px 11px; font-size:12px; font-weight:700; cursor:pointer; }
+  .cotiz-nuevo:hover{ border-color:var(--accent, #0284c7); color:var(--accent, #0284c7); }
+</style>
 </body>
 </html>
