@@ -17855,7 +17855,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
       if (esAdminCatalogo() && _iniciado && _cantPrev > 0 && carrito.size === 0) {
         _presuClienteNombre = ''; _presuClienteDni = '';
         try { if (typeof window._chVincular === 'function') window._chVincular(null); } catch (e) {}
-        ['cf-nombre', 'cf-dni', 'pedido-presu-cliente', 'pedido-presu-dni'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        ['cf-nombre', 'cf-dni', 'pedido-presu-cliente', 'pedido-presu-dni', 'ch-cli-lat-n', 'ch-cli-lat-c'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         try { _guardarDatosLS(); } catch (e) {}
       }
       if (_iniciado) _cantPrev = carrito.size;
@@ -17869,7 +17869,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   // Lo que se escribe en Cliente / CUIT / Condiciones también actualiza el nombre de la pestaña
   document.addEventListener('input', e => {
     const id = e.target && e.target.id;
-    if (id === 'pedido-presu-cliente' || id === 'cf-nombre' || id === 'pedido-presu-condiciones' || id === 'pedido-presu-dni') {
+    if (id === 'pedido-presu-cliente' || id === 'cf-nombre' || id === 'pedido-presu-condiciones' || id === 'pedido-presu-dni' || id === 'ch-cli-lat-n' || id === 'ch-cli-lat-c') {
       clearTimeout(_tGuardar); _tGuardar = setTimeout(() => { guardarActiva(); pintar(); }, 500);
     }
   }, true);
@@ -17997,7 +17997,32 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   }
   window._chDatos = sku => (_hist && _hist._idx) ? _hist._idx[normSku(sku)] || null : null;
 
+  // ── Cliente en "Tu pedido" (barra lateral): se puede elegir antes de agregar productos ──
+  function pintarCliLateral(){
+    const tabs = document.getElementById('cotiz-tabs');
+    let w = document.getElementById('ch-cli-lat');
+    if (!tabs || !esAdminCatalogo()) { if (w) w.remove(); return; }
+    if (!w) {
+      w = document.createElement('div'); w.id = 'ch-cli-lat'; w.className = 'ch-cli-lat';
+      w.innerHTML = `<input type="text" id="ch-cli-lat-n" autocomplete="off" placeholder="👤 Cliente (busca en Yiqi)" title="Escribí el nombre o el CUIT y elegí el cliente de Yiqi: en el catálogo se marcan en dorado los productos que ya pidió"
+          oninput="_presuClienteNombre=this.value; if (window._chCliInput) _chCliInput(this);" onkeydown="if (window._chCliTecla) _chCliTecla(event, this);" onblur="setTimeout(() => window._chCerrarLista && _chCerrarLista(), 200)">
+        <input type="text" id="ch-cli-lat-c" autocomplete="off" inputmode="numeric" placeholder="CUIT / DNI" oninput="_presuClienteDni=this.value">
+        <span id="ch-cli-lat-ind"></span>`;
+      tabs.insertAdjacentElement('afterend', w);
+    } else if (w.previousElementSibling !== tabs) tabs.insertAdjacentElement('afterend', w);
+    const n = document.getElementById('ch-cli-lat-n'), c = document.getElementById('ch-cli-lat-c');
+    const nom = (typeof _presuClienteNombre !== 'undefined' ? _presuClienteNombre : '') || '';
+    const dni = (typeof _presuClienteDni !== 'undefined' ? _presuClienteDni : '') || '';
+    if (n && document.activeElement !== n && n.value !== nom) n.value = nom;
+    if (c && document.activeElement !== c && c.value !== dni) c.value = dni;
+    const ind = document.getElementById('ch-cli-lat-ind'); if (ind) ind.innerHTML = window._chIndicadorHTML ? window._chIndicadorHTML() : '';
+  }
+  window._chPintarCliLateral = pintarCliLateral;
+  const _rcOrig2 = renderCarrito;
+  renderCarrito = function(){ const r = _rcOrig2.apply(this, arguments); try { pintarCliLateral(); } catch (e) {} return r; };
+
   function refrescarVistas(){
+    try { pintarCliLateral(); } catch (e) {}
     try { if (typeof renderResultados === 'function') renderResultados(); } catch (e) {}
     try {
       const b = document.getElementById('pedido-full-backdrop');
@@ -18080,8 +18105,8 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     _presuClienteNombre = n;
     const cuit = String(c.CLIE_CUIT || '').replace(/\D/g, '');
     if (cuit) _presuClienteDni = cuit;
-    const i1 = document.getElementById('pedido-presu-cliente'); if (i1) i1.value = n;
-    const i2 = document.getElementById('pedido-presu-dni'); if (i2 && cuit) i2.value = cuit;
+    ['pedido-presu-cliente', 'ch-cli-lat-n'].forEach(id => { const el = document.getElementById(id); if (el) el.value = n; });
+    if (cuit) ['pedido-presu-dni', 'ch-cli-lat-c'].forEach(id => { const el = document.getElementById(id); if (el) el.value = cuit; });
     window._chVincular({ id: c.id, n, cuit });
     try { renderCarrito(); } catch (e) {} // nombre de la pestaña del presupuesto
   };
@@ -18134,6 +18159,11 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   .ch-cli-it small{ color:var(--text3); font-size:11px; }
   .ch-cli-it.sel, .ch-cli-it:hover{ background:var(--panel2); }
   .ch-cli-it.ch-cli-msg{ color:var(--text3); cursor:default; }
+  .ch-cli-lat{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:2px 0 8px; }
+  .ch-cli-lat input{ border:1px solid var(--border); border-radius:8px; padding:6px 9px; font-size:12.5px; background:var(--panel); color:var(--text); font-family:inherit; min-width:0; }
+  #ch-cli-lat-n{ flex:2 1 150px; }
+  #ch-cli-lat-c{ flex:1 1 90px; }
+  #ch-cli-lat-ind:empty{ display:none; }
 </style>
 </body>
 </html>
