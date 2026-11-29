@@ -6700,8 +6700,9 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
  </div>` : ''}
       ${_esPresu ? `<div style="display:flex;align-items:flex-start;gap:6px 10px;flex-wrap:wrap;padding:7px 16px 6px;">
         <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);flex:1 1 170px;min-width:150px;">Cliente
-          <input type="text" id="pedido-presu-cliente" value="${escHtml(_presuDatosCliente().nombre)}" placeholder="Nombre / razón social" oninput="_presuClienteNombre=this.value" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:12px;background:var(--panel);color:var(--text);">
+          <input type="text" id="pedido-presu-cliente" autocomplete="off" value="${escHtml(_presuDatosCliente().nombre)}" placeholder="Nombre / razón social (busca en Yiqi)" oninput="_presuClienteNombre=this.value; if (window._chCliInput) _chCliInput(this);" onkeydown="if (window._chCliTecla) _chCliTecla(event, this);" onblur="setTimeout(() => window._chCerrarLista && _chCerrarLista(), 200)" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:12px;background:var(--panel);color:var(--text);">
         </label>
+        ${(window._chIndicadorHTML) ? _chIndicadorHTML() : ''}
         <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap;">CUIT
           <input type="text" id="pedido-presu-dni" inputmode="numeric" value="${escHtml(_presuDatosCliente().dni)}" placeholder="CUIT / DNI" title="CUIT / DNI, sin puntos ni guiones" oninput="_presuClienteDni=this.value" style="width:115px;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:12px;background:var(--panel);color:var(--text);">
         </label>
@@ -11659,6 +11660,8 @@ document.addEventListener('keydown', (e) => {
     }
     return out;
   }
+  window._yqcBuscarClientes = buscarClientes; // los usa "lo que suele pedir el cliente"
+  window._yqcQuery = query;
   function montarBuscador(prefijo, onSelect){
     const inp = $(prefijo + '-q'), res = $(prefijo + '-res');
     let h = null, seq = 0;
@@ -17713,7 +17716,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
       carrito: Array.from(carrito.entries()),
       orden: (_pedidoOrdenManual || []).slice(),
       lista: listaActiva || null,
-      cliente: _presuClienteNombre || '', dni: _presuClienteDni || '',
+      cliente: _presuClienteNombre || '', dni: _presuClienteDni || '', cliYiqi: window._presuClienteYiqi || null,
       cond: _presuCondiciones || '', transp: _presuTransporte || '', msg: _presuMsgEnvio || null,
       envio: window._envioDesdePedido ? Object.assign({}, window._envioDesdePedido) : null,
       envAdmin: Object.assign({}, _pedidoEnvioAdmin),
@@ -17745,6 +17748,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     }
     try { _guardarCarritoLS(); _guardarOrdenManualLS(); } catch (e) {}
     _cantPrev = carrito.size; // cambiar de pestaña no cuenta como "vaciar"
+    try { if (typeof window._chVincular === 'function') window._chVincular(sn.cliYiqi || null, true); } catch (e) {}
     if (sn.lista && sn.lista !== listaActiva && typeof elegirPagoInline === 'function') { try { elegirPagoInline(sn.lista); } catch (e) {} }
   }
   function refrescar(){
@@ -17771,6 +17775,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     else {
       _presuClienteNombre = sn.cliente || ''; _presuClienteDni = sn.dni || '';
       _presuCondiciones = sn.cond || ''; _presuTransporte = sn.transp || ''; _presuMsgEnvio = sn.msg || null;
+      try { if (sn.cliYiqi && typeof window._chVincular === 'function') window._chVincular(sn.cliYiqi, true); } catch (e) {}
       if (sn.envio && !window._envioDesdePedido) window._envioDesdePedido = Object.assign({}, sn.envio);
       _pedidoFullMostrarTotal = sn.mTotal !== false; _pedidoFullMostrarFormaPago = sn.mFP !== false; _pedidoFullDosListas = !!sn.dual;
     }
@@ -17849,6 +17854,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
       // el cliente y el CUIT/DNI, para que la pestaña quede limpia para otro presupuesto.
       if (esAdminCatalogo() && _iniciado && _cantPrev > 0 && carrito.size === 0) {
         _presuClienteNombre = ''; _presuClienteDni = '';
+        try { if (typeof window._chVincular === 'function') window._chVincular(null); } catch (e) {}
         ['cf-nombre', 'cf-dni', 'pedido-presu-cliente', 'pedido-presu-dni'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         try { _guardarDatosLS(); } catch (e) {}
       }
@@ -17887,6 +17893,228 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   .cotiz-x:hover{ opacity:1; }
   .cotiz-nuevo{ border:1px dashed var(--border); background:transparent; color:var(--text2); border-radius:999px; padding:5px 11px; font-size:12px; font-weight:700; cursor:pointer; }
   .cotiz-nuevo:hover{ border-color:var(--accent, #0284c7); color:var(--accent, #0284c7); }
+</style>
+
+<script>
+// ══ Lo que suele pedir el cliente (solo admin) ═══════════════════════════════════════
+// Al elegir el cliente de Yiqi en "Cliente" (pantalla completa), se leen sus pedidos del
+// último año y en el catálogo se marcan en DORADO los productos que ya compró, con cuántas
+// veces y cuánto suele llevar. Dentro de cada subcategoría, el que más pide lleva 🏆.
+// Se cotiza normal: solo marca, no agrega nada solo.
+(function(){
+  const MESES = 12;
+  const LS_HIST = 'dentalab_hist_cliente_v1', TTL = 6 * 3600e3;
+  window._presuClienteYiqi = null;   // { id, n, cuit }
+  let _hist = null;                  // { id, n, pedidos, porSku: { sku: {veces, ult, qty} }, topPorSub: { sub: sku } }
+  let _cargando = null, _lista = [], _sel = -1, _tBus = null, _tokBus = 0;
+  const esc = x => (typeof escHtml === 'function' ? escHtml(x) : String(x));
+  const fmtF = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : ''; };
+  const avisar = (m, t) => { try { if (typeof showToast === 'function') showToast(m, t || 'ok'); } catch (e) {} };
+
+  function cacheLeer(id){ try { const c = JSON.parse(localStorage.getItem(LS_HIST) || '{}')[id]; return (c && Date.now() - c.ts < TTL) ? c.h : null; } catch (e) { return null; } }
+  function cacheGuardar(id, h){
+    try {
+      const c = JSON.parse(localStorage.getItem(LS_HIST) || '{}'); c[id] = { ts: Date.now(), h };
+      const ks = Object.keys(c).sort((a, b) => c[b].ts - c[a].ts); ks.slice(30).forEach(k => delete c[k]);
+      localStorage.setItem(LS_HIST, JSON.stringify(c));
+    } catch (e) {}
+  }
+  async function traerTodo(ent, body){
+    const out = []; const ps = 500;
+    for (let pg = 1; pg <= 20; pg++) {
+      const j = await window._yqcQuery(ent, Object.assign({}, body, { page: pg, pageSize: ps }));
+      const d = (j && (j.data || j.items || j.rows)) || []; out.push(...d);
+      const tot = j && (j.total || j.totalCount || j.count);
+      if (!d.length || (tot ? out.length >= tot : d.length < ps)) break;
+    }
+    return out;
+  }
+  async function leerHistorial(cli){
+    const desde = new Date(); desde.setMonth(desde.getMonth() - MESES);
+    const ped = await traerTodo('PEDIDO', {
+      columns: [{ field: 'PEDI_NUMERO_SOLO', title: 'N' }, { field: 'PEDI_FECHA', title: 'F' }, { field: 'DESC_ESTADO', title: 'E' }],
+      filters: [{ columnName: 'CLIE_ID_CLIE', operator: '=', value: Number(cli.id) }, { columnName: 'PEDI_FECHA', operator: '>=', value: desde.toISOString().slice(0, 10) }] });
+    const validos = ped.filter(p => !/anulad|cancelad|rechazad|baja/i.test(p.DESC_ESTADO || ''));
+    const fechaPed = {}; validos.forEach(p => { fechaPed[p.id || p.ID] = p.PEDI_FECHA; });
+    const ids = Object.keys(fechaPed).map(Number);
+    const det = [];
+    const cols = [{ field: 'PEDI_ID_PEDI', title: 'P' }, { field: 'MATE_CODIGO', title: 'SKU' }, { field: 'DEDP_CANTIDAD', title: 'C' }];
+    for (let i = 0; i < ids.length; i += 100) {
+      const lote = ids.slice(i, i + 100);
+      try { det.push(...await traerTodo('DETALLE_DE_PEDIDO', { columns: cols, filters: [{ columnName: 'PEDI_ID_PEDI', operator: 'IN', value: lote }] })); }
+      catch (e) { // si el IN no anda: de a un pedido
+        for (let k = 0; k < lote.length; k += 8) {
+          const r = await Promise.all(lote.slice(k, k + 8).map(id => traerTodo('DETALLE_DE_PEDIDO', { columns: cols, filters: [{ columnName: 'PEDI_ID_PEDI', operator: '=', value: id }] }).catch(() => [])));
+          r.forEach(x => det.push(...x));
+        }
+      }
+    }
+    const porSku = {};
+    const porPed = {};
+    det.forEach(d => {
+      const pid = d.PEDI_ID_PEDI, sku = String(d.MATE_CODIGO || '').trim();
+      if (!sku || !(pid in fechaPed)) return;
+      (porPed[sku] = porPed[sku] || {})[pid] = (porPed[sku][pid] || 0) + (Number(d.DEDP_CANTIDAD) || 0);
+    });
+    Object.keys(porPed).forEach(sku => {
+      const pp = Object.keys(porPed[sku]).sort((a, b) => String(fechaPed[b]).localeCompare(String(fechaPed[a])));
+      porSku[sku] = { veces: pp.length, ult: fechaPed[pp[0]], qty: porPed[sku][pp[0]] || 1 };
+    });
+    return { id: cli.id, n: cli.n, pedidos: validos.length, porSku };
+  }
+  // SKU de Yiqi → SKU del catálogo (mismo código, sin importar mayúsculas/espacios)
+  function normSku(x){ return String(x || '').trim().toUpperCase().replace(/\s+/g, ''); }
+  function prepararIndices(h){
+    const idx = {}; Object.keys(h.porSku).forEach(k => { idx[normSku(k)] = h.porSku[k]; });
+    h._idx = idx;
+    const top = {};
+    try {
+      catalogoBySku.forEach((it, sku) => {
+        const r = idx[normSku(sku)]; if (!r) return;
+        const sub = (it.g || '') + '›' + (it.sg || '');
+        if (!top[sub] || r.veces > top[sub].veces || (r.veces === top[sub].veces && String(r.ult) > String(top[sub].ult))) top[sub] = { sku, veces: r.veces, ult: r.ult };
+      });
+    } catch (e) {}
+    h._top = {}; Object.keys(top).forEach(k => { if (top[k].veces >= 2) h._top[top[k].sku] = true; });
+    return h;
+  }
+  window._chDatos = sku => (_hist && _hist._idx) ? _hist._idx[normSku(sku)] || null : null;
+
+  function refrescarVistas(){
+    try { if (typeof renderResultados === 'function') renderResultados(); } catch (e) {}
+    try {
+      const b = document.getElementById('pedido-full-backdrop');
+      if (b) { const c = document.getElementById('pedido-full-body'), sc = c ? c.scrollTop : 0;
+        const ae = document.activeElement && document.activeElement.id;
+        abrirVistaCompletaPedido(true);
+        const c2 = document.getElementById('pedido-full-body'); if (c2) c2.scrollTop = sc;
+        if (ae === 'pedido-presu-cliente') { const i = document.getElementById(ae); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }
+    } catch (e) {}
+  }
+  // Vincula (o desvincula con null) el cliente de Yiqi y trae su historial
+  window._chVincular = async function(cli, silencioso){
+    const antes = window._presuClienteYiqi && window._presuClienteYiqi.id;
+    window._presuClienteYiqi = cli ? { id: cli.id, n: cli.n, cuit: cli.cuit || '' } : null;
+    if (!cli) { if (_hist) { _hist = null; refrescarVistas(); } return; }
+    if (_hist && _hist.id === cli.id) return;
+    const c = cacheLeer(cli.id);
+    if (c) { _hist = prepararIndices(c); refrescarVistas(); return; }
+    if (typeof window._yqcQuery !== 'function') return;
+    const tok = _cargando = {};
+    _hist = null; refrescarVistas();
+    if (!silencioso) avisar(`⭐ Buscando lo que suele pedir ${cli.n}…`);
+    try {
+      const h = await leerHistorial(cli);
+      if (_cargando !== tok || !window._presuClienteYiqi || window._presuClienteYiqi.id !== cli.id) return;
+      cacheGuardar(cli.id, h);
+      _hist = prepararIndices(h);
+      refrescarVistas();
+      const n = Object.keys(h.porSku).length;
+      if (!silencioso) avisar(n ? `⭐ ${cli.n}: ${n} producto${n !== 1 ? 's' : ''} que ya pidió, marcados en dorado (${h.pedidos} pedido${h.pedidos !== 1 ? 's' : ''} en el último año)` : `${cli.n} no tiene pedidos en el último año`);
+    } catch (e) {
+      console.warn('[habituales]', e);
+      if (!silencioso) avisar('⚠ No se pudo leer el historial del cliente en Yiqi', 'warn');
+    } finally { if (_cargando === tok) { _cargando = null; refrescarVistas(); } }
+  };
+
+  // ── Indicador junto a "Cliente" ──
+  window._chIndicadorHTML = function(){
+    const c = window._presuClienteYiqi; if (!c) return '';
+    const txt = _cargando ? '⭐ buscando…' : (_hist ? `⭐ ${Object.keys(_hist.porSku).length} habituales` : '');
+    return `<span title="Cliente de Yiqi (ID ${esc(c.id)}). En el catálogo se marcan en dorado los productos que ya pidió en el último año${_hist ? ' (' + _hist.pedidos + ' pedidos)' : ''}." style="align-self:center;font-size:11px;font-weight:800;color:#8a6100;background:#fff4cc;border:1px solid #f0d48a;border-radius:999px;padding:2px 8px;white-space:nowrap;">${txt}</span>`;
+  };
+
+  // ── Buscador de clientes en el campo "Cliente" ──
+  function lista(){ let d = document.getElementById('ch-cli-lista'); if (!d) { d = document.createElement('div'); d.id = 'ch-cli-lista'; document.body.appendChild(d); } return d; }
+  window._chCerrarLista = () => { document.getElementById('ch-cli-lista')?.remove(); _lista = []; _sel = -1; };
+  function pintarLista(inp, cargando){
+    const r = inp.getBoundingClientRect(), d = lista();
+    d.style.cssText = `position:fixed;left:${r.left}px;top:${r.bottom + 3}px;width:${Math.max(r.width, 320)}px;z-index:100003;`;
+    d.innerHTML = cargando ? `<div class="ch-cli-it ch-cli-msg">Buscando en Yiqi…</div>`
+      : (_lista.length ? _lista.map((c, i) => `<div class="ch-cli-it${i === _sel ? ' sel' : ''}" onmousedown="event.preventDefault();_chElegir(${i})"><b>${esc(c.CLIE_NOMBRE || c.CLIE_RAZON_SOCIAL || '')}</b>${c.CLIE_RAZON_SOCIAL && c.CLIE_RAZON_SOCIAL !== c.CLIE_NOMBRE ? ` <small>· ${esc(c.CLIE_RAZON_SOCIAL)}</small>` : ''}<br><small>${esc(c.CLIE_CUIT || 'sin CUIT')}${c.CLIE_LOCALIDAD ? ' · ' + esc(c.CLIE_LOCALIDAD) : ''}</small></div>`).join('')
+        : `<div class="ch-cli-it ch-cli-msg">Sin coincidencias en Yiqi (podés dejar el nombre igual)</div>`);
+  }
+  window._chCliInput = function(inp){
+    const v = inp.value.trim();
+    // si cambiaste el nombre del cliente elegido, se deja de marcar
+    if (window._presuClienteYiqi && v !== window._presuClienteYiqi.n) window._chVincular(null);
+    clearTimeout(_tBus);
+    if (v.length < 3 || typeof window._yqcBuscarClientes !== 'function' || !esAdminCatalogo()) { window._chCerrarLista(); return; }
+    _tBus = setTimeout(async () => {
+      const tok = ++_tokBus; pintarLista(inp, true);
+      let r = []; try { r = await window._yqcBuscarClientes(v); } catch (e) {}
+      if (tok !== _tokBus || document.activeElement !== inp) return;
+      _lista = r.slice(0, 8); _sel = _lista.length ? 0 : -1; pintarLista(inp, false);
+    }, 350);
+  };
+  window._chCliTecla = function(e, inp){
+    if (!document.getElementById('ch-cli-lista') || !_lista.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); _sel = Math.min(_lista.length - 1, _sel + 1); pintarLista(inp, false); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); _sel = Math.max(0, _sel - 1); pintarLista(inp, false); }
+    else if (e.key === 'Enter' && _sel >= 0) { e.preventDefault(); window._chElegir(_sel); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); window._chCerrarLista(); }
+  };
+  window._chElegir = function(i){
+    const c = _lista[i]; if (!c) return;
+    window._chCerrarLista();
+    const n = (c.CLIE_NOMBRE || c.CLIE_RAZON_SOCIAL || '').trim();
+    _presuClienteNombre = n;
+    const cuit = String(c.CLIE_CUIT || '').replace(/\D/g, '');
+    if (cuit) _presuClienteDni = cuit;
+    const i1 = document.getElementById('pedido-presu-cliente'); if (i1) i1.value = n;
+    const i2 = document.getElementById('pedido-presu-dni'); if (i2 && cuit) i2.value = cuit;
+    window._chVincular({ id: c.id, n, cuit });
+    try { renderCarrito(); } catch (e) {} // nombre de la pestaña del presupuesto
+  };
+
+  // ── Marca dorada en las tarjetas del catálogo ──
+  const _tarjOrig = _htmlTarjetaProducto;
+  _htmlTarjetaProducto = function(it){
+    let html = _tarjOrig.apply(this, arguments);
+    try {
+      if (!_hist || !esAdminCatalogo()) return html;
+      const r = window._chDatos(it.s); if (!r) return html;
+      const top = _hist._top && _hist._top[it.s];
+      const quien = (_hist.n || 'El cliente').split(/\s+/).slice(0, 2).join(' ');
+      const tit = `${_hist.n} lo pidió en ${r.veces} de sus ${_hist.pedidos} pedidos del último año · la última vez ${r.qty} u. el ${fmtF(r.ult)}${top ? ' · es el que más elige de esta categoría' : ''}`;
+      const badge = `<div class="prod-habitual${top ? ' top' : ''}" title="${esc(tit)}">${top ? '🏆 El que más elige' : '⭐ Ya lo pidió'} · ${r.veces} ${r.veces !== 1 ? 'veces' : 'vez'} · ${r.qty} u. · ${fmtF(r.ult)}</div>`;
+      html = html.replace('class="prod-card', `class="prod-card prod-card-habitual${top ? ' prod-card-habitual-top' : ''}`);
+      html = html.replace('<div class="prod-nombre">', badge + '<div class="prod-nombre">');
+    } catch (e) {}
+    return html;
+  };
+  // Aviso arriba de los resultados mientras se marca
+  const _rrOrig = renderResultados;
+  renderResultados = function(){
+    const r = _rrOrig.apply(this, arguments);
+    try {
+      const cont = document.getElementById('resultados');
+      if (cont && esAdminCatalogo() && window._presuClienteYiqi && !cont.querySelector('.sin-resultados')) {
+        const n = _hist ? Object.keys(_hist.porSku).length : 0;
+        const d = document.createElement('div'); d.className = 'ch-aviso';
+        d.innerHTML = _hist ? `⭐ En dorado: lo que ya pidió <b>${esc(window._presuClienteYiqi.n)}</b> (${n} producto${n !== 1 ? 's' : ''}, ${_hist.pedidos} pedido${_hist.pedidos !== 1 ? 's' : ''} en el último año). 🏆 = el que más elige de cada categoría.`
+          : `⭐ Buscando lo que suele pedir <b>${esc(window._presuClienteYiqi.n)}</b>…`;
+        cont.insertBefore(d, cont.firstChild);
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
+</script>
+<style>
+  .prod-card.prod-card-habitual{ border:2px solid #e0b43a !important; box-shadow:0 0 0 3px rgba(240,200,90,.28); }
+  .prod-card.prod-card-habitual-top{ border-color:#c9920e !important; box-shadow:0 0 0 3px rgba(224,165,20,.45); }
+  .prod-habitual{ display:inline-block; margin:2px 0 3px; padding:2px 7px; border-radius:6px; background:#fff4cc; color:#7a5600; font-size:10.5px; font-weight:800; line-height:1.35; }
+  .prod-habitual.top{ background:#f5c542; color:#4a3000; }
+  html[data-theme="dark"] .prod-habitual{ background:#4a3a0c; color:#ffe7a3; }
+  html[data-theme="dark"] .prod-habitual.top{ background:#a77a0a; color:#fff; }
+  .ch-aviso{ grid-column:1/-1; padding:7px 12px; border:1px solid #f0d48a; background:#fffaeb; color:#7a5600; border-radius:8px; font-size:12px; font-weight:600; }
+  html[data-theme="dark"] .ch-aviso{ background:#3a2e0a; color:#ffe7a3; border-color:#7a5f17; }
+  #ch-cli-lista{ background:var(--panel); border:1px solid var(--border); border-radius:8px; box-shadow:0 12px 30px rgba(0,0,0,.22); max-height:320px; overflow-y:auto; }
+  .ch-cli-it{ padding:7px 10px; font-size:12.5px; color:var(--text); cursor:pointer; border-bottom:1px solid var(--border); line-height:1.35; }
+  .ch-cli-it small{ color:var(--text3); font-size:11px; }
+  .ch-cli-it.sel, .ch-cli-it:hover{ background:var(--panel2); }
+  .ch-cli-it.ch-cli-msg{ color:var(--text3); cursor:default; }
 </style>
 </body>
 </html>
