@@ -17630,7 +17630,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   const LS_COTIZ = 'dentalab_cotizaciones_v1';
   let _st = null;            // { activa: id, lista: [{ id, n, yiqi, snap }] }
   const _mem = {};           // id → { manuales, descItem, descGlobal } (no se guarda)
-  let _iniciado = false, _tGuardar = null;
+  let _iniciado = false, _tGuardar = null, _cantPrev = -1;
 
   const nuevoId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const leerLS = () => { try { const j = JSON.parse(localStorage.getItem(LS_COTIZ) || 'null'); return (j && Array.isArray(j.lista) && j.lista.length) ? j : null; } catch (e) { return null; } };
@@ -17675,6 +17675,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
       if (mem.descGlobal) { _descGlobalCarrito.m = mem.descGlobal.m || 'pct'; _descGlobalCarrito.v = Number(mem.descGlobal.v) || 0; }
     }
     try { _guardarCarritoLS(); _guardarOrdenManualLS(); } catch (e) {}
+    _cantPrev = carrito.size; // cambiar de pestaña no cuenta como "vaciar"
     if (sn.lista && sn.lista !== listaActiva && typeof elegirPagoInline === 'function') { try { elegirPagoInline(sn.lista); } catch (e) {} }
   }
   function refrescar(){
@@ -17775,6 +17776,14 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
   renderCarrito = function(){
     const r = _rcOrig.apply(this, arguments);
     try {
+      // Si se borró todo el presupuesto (vaciar o quitar el último producto), se borran también
+      // el cliente y el CUIT/DNI, para que la pestaña quede limpia para otro presupuesto.
+      if (esAdminCatalogo() && _iniciado && _cantPrev > 0 && carrito.size === 0) {
+        _presuClienteNombre = ''; _presuClienteDni = '';
+        ['cf-nombre', 'cf-dni', 'pedido-presu-cliente', 'pedido-presu-dni'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        try { _guardarDatosLS(); } catch (e) {}
+      }
+      if (_iniciado) _cantPrev = carrito.size;
       if (esAdminCatalogo()) { iniciar(); pintar(); clearTimeout(_tGuardar); _tGuardar = setTimeout(guardarActiva, 400); }
       else { const el = document.getElementById('cotiz-tabs'); if (el) el.innerHTML = ''; }
     } catch (e) {}
