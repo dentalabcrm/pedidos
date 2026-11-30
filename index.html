@@ -581,6 +581,10 @@
   .cant-pill{ display:inline-block; background:#e6f1fb; color:#0c447c; font-weight:800; font-size:13.5px; border-radius:6px; padding:2px 9px; margin-right:6px; vertical-align:baseline; }
   [data-theme="dark"] .cant-pill, .dark .cant-pill{ background:#0c447c; color:#e6f1fb; }
   /* Pantalla completa: − [N] + al pasar el mouse por la cantidad */
+  /* Pantalla completa: foto con sombra suave que se levanta al pasar el mouse por el producto */
+  .pf-foto{ background:#fff; border:1px solid #eef0f3; box-shadow:0 2px 6px rgba(15,23,42,.10); transition:transform .18s ease, box-shadow .18s ease; }
+  #pedido-full-body div:has(> .pf-foto):hover > .pf-foto{ transform:translateY(-3px) scale(1.03); box-shadow:0 12px 24px rgba(15,23,42,.18), 0 3px 6px rgba(15,23,42,.10); }
+  [data-theme="dark"] .pf-foto, .dark .pf-foto{ border-color:#2a3442; box-shadow:0 2px 8px rgba(0,0,0,.45); }
   .cant-ed{ display:inline-flex; align-items:center; vertical-align:baseline; margin-right:6px; }
   .cant-ed .cant-pill{ margin-right:0; cursor:pointer; }
   .cant-ed .cant-ctl{ display:none; align-items:center; gap:3px; background:#e6f1fb; border-radius:6px; padding:1px 3px; }
@@ -6614,7 +6618,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
     return `
       <div style="display:flex;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--border);">
         ${flechasOrden}
-        <div style="width:88px;height:88px;flex-shrink:0;border-radius:12px;overflow:hidden;border:1px solid var(--border);">${foto}</div>
+        <div class="pf-foto" style="width:88px;height:88px;flex-shrink:0;border-radius:12px;overflow:hidden;">${foto}</div>
         <div style="flex:1;min-width:0;">
           <div style="font-size:14.5px;font-weight:700;color:var(--text);line-height:1.3;">${escHtml(it.n)}</div>
           <div class="ci-sku" style="margin-top:2px;color:var(--text);">SKU: ${escHtml(it.s)}</div>
@@ -6932,6 +6936,10 @@ async function _construirCanvasPedidoCompleto(){
 
   filas.forEach(f => {
     const rowTop = y;
+    ctx.save(); // sombra suave detrás de la foto
+    ctx.shadowColor = 'rgba(15,23,42,0.16)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(PAD, rowTop, fotoSize, fotoSize);
+    ctx.restore();
     ctx.fillStyle = '#f4f6fa'; ctx.fillRect(PAD, rowTop, fotoSize, fotoSize);
     if (f.imgEl) {
       ctx.save();
@@ -7178,7 +7186,10 @@ window.descargarPedidoPDFConFotos = async () => {
 
       const precio = precioCarritoDe(sku);
       const imgsArr = it.imgs && it.imgs.length ? it.imgs : (it.img ? [it.img] : []);
-      doc.setDrawColor(220, 224, 232);
+      // sombra suave detrás de la foto
+      [[1.6, 246], [1.1, 238], [0.6, 228]].forEach(([d, g]) => { doc.setFillColor(g, g + 2, g + 5 > 255 ? 255 : g + 5); doc.roundedRect(margin - d * 0.35, y + d, fotoSize + d * 0.7, fotoSize, 1.5, 1.5, 'F'); });
+      doc.setFillColor(255, 255, 255); doc.rect(margin, y, fotoSize, fotoSize, 'F');
+      doc.setDrawColor(226, 230, 236);
       doc.rect(margin, y, fotoSize, fotoSize);
       if (imgsArr.length) {
         const dataUrl = await _cargarFotoComoDataURL(imgsArr[0]);
