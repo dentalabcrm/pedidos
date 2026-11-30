@@ -6534,7 +6534,7 @@ window._quitarEnvioDesdePedido = () => {
   renderCarrito();
 };
 function _pintarEnvioDesdePedido(totalEl){
-  if (!carrito.size) { window._envioDesdePedido = null; _presuCondiciones = ''; _presuTransporte = ''; _presuMsgEnvio = null; }
+  if (!carrito.size) { window._envioDesdePedido = null; _presuCondiciones = ''; _presuTransporte = ''; _presuMsgEnvio = null; window._presuDatosPdf = null; }
   const ep = _envioPedidoActual();
   let fila = document.getElementById('fila-envio-pedido');
   if (!ep) { if (fila) fila.remove(); return; }
@@ -6721,6 +6721,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
           <span style="padding-top:5px;">Condiciones</span>
           <textarea id="pedido-presu-condiciones" rows="${Math.min(4, Math.max(1, (_presuCondiciones || '').split('\n').length))}" placeholder="Salen al pie del presupuesto" onfocus="this.rows=Math.max(this.rows,3)" onblur="this.rows=Math.min(4,Math.max(1,this.value.split('\n').length))" oninput="_presuCondiciones=this.value" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:12px;line-height:1.4;background:var(--panel);color:var(--text);resize:vertical;font-family:inherit;">${escHtml(_presuCondiciones || '')}</textarea>
         </label>
+        <button onclick="_edMandarPedido()" title="Abre Envíos Dentalab con un envío nuevo ya completado con este pedido (cliente, N° de pedido, dirección, día, horario y cobro). Lo revisás y tocás Crear envío." style="padding:5px 10px;background:#0f172a;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">🛵 Mandar a Envíos</button>
         ${_presuHayMensajeEnvio() ? `<button onclick="presuAbrirMensajeEnvio()" title="Mensaje para confirmarle el envío al cliente (Envío Dentalab detectado en el PDF)" style="padding:5px 10px;background:#10b981;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📲 Mensaje al cliente</button>` : ''}
       </div>` : ''}
       <div id="pedido-full-body" style="overflow-y:auto;padding:4px 16px;flex:1;">${_pedidoFullAmplio ? `<div class="pf-cols" style="column-width:480px;column-gap:28px;">${filas}</div>` : filas}</div>
@@ -6768,9 +6769,11 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
           <span>Total</span><span>${fmtMoney(calcularTotal() + _envioMontoActual)}</span>
         </div>
         <div style="font-size:10.5px;font-weight:600;color:var(--text3);margin-bottom:12px;">✓ Precio final, con IVA incluido</div>` : ''}
+        ${(esAdmin && !_esPresu && !_presuCondicionesTexto()) ? `<div style="margin:-4px 0 12px;"><button onclick="_edMandarPedido()" title="Abre Envíos Dentalab con un envío nuevo ya completado con este pedido (cliente, N° de pedido, dirección, día, horario y cobro). Lo revisás y tocás Crear envío." style="padding:5px 10px;background:#0f172a;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">🛵 Mandar a Envíos</button></div>` : ''}
         ${(esAdmin && !_esPresu && _presuCondicionesTexto()) ? `<div style="margin:-4px 0 12px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);">
           <div style="font-size:10.5px;font-weight:800;letter-spacing:.4px;color:var(--text2);margin-bottom:2px;">CONDICIONES COMERCIALES</div>
           <div style="font-size:12px;color:var(--text);white-space:pre-line;line-height:1.45;">${escHtml(_presuCondicionesTexto())}</div>
+          <button onclick="_edMandarPedido()" title="Abre Envíos Dentalab con un envío nuevo ya completado con este pedido (cliente, N° de pedido, dirección, día, horario y cobro). Lo revisás y tocás Crear envío." style="margin-top:8px;margin-right:6px;padding:7px 12px;background:#0f172a;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">🛵 Mandar a Envíos</button>
           ${_presuHayMensajeEnvio() ? `<button onclick="presuAbrirMensajeEnvio()" title="Mensaje para confirmarle el envío al cliente" style="margin-top:8px;padding:7px 12px;background:#10b981;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📲 Mensaje al cliente</button>` : ''}
         </div>` : ''}
         <button id="btn-descargar-pedido-pdf" onclick="descargarPedidoPDFConFotos()" style="
@@ -7825,7 +7828,7 @@ function renderPrincipal(){
 
     ${esAdminCatalogo() ? `
     <div class="barra-admin-precios" style="background:#7c3aed12;border:1px solid #7c3aed40;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <button onclick="_edCatAbrir()" title="Envíos Dentalab (lo mismo que la pestaña del CRM, como Juan Martin Gaffuri)" style="border:1px solid #0f172a;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;background:#0f172a;color:#fff;display:inline-flex;align-items:center;gap:6px;">🛵 Envíos Dentalab<span id="ed-tab-badge" style="display:none;background:#3b82f6;color:#fff;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-guia-badge" style="display:none;background:#38bdf8;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-cobro-verificar-badge" style="display:none;background:#f59e0b;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span></button>
+      <button onclick="_edCatAbrir()" title="Envíos Dentalab (lo mismo que la pestaña del CRM, como Juan Martin Gaffuri) — atajo: tecla 4" style="border:1px solid #0f172a;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;background:#0f172a;color:#fff;display:inline-flex;align-items:center;gap:6px;">🛵 Envíos Dentalab<span id="ed-tab-badge" style="display:none;background:#3b82f6;color:#fff;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-guia-badge" style="display:none;background:#38bdf8;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-cobro-verificar-badge" style="display:none;background:#f59e0b;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span></button>
       <span style="font-size:12px;font-weight:700;color:#7c3aed;white-space:nowrap;">👁 Vista de precios (solo admin):</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         ${[
@@ -11238,6 +11241,7 @@ document.addEventListener('keydown', (e) => {
           // El envío se vuelve a leer de estas líneas (agrupadas con tolerancia, como en el CRM): son más confiables
           if (envioPDF) { const envio2 = _parsearEnvioDesdePDFPresupuesto(tl.slice()); if (envio2) envioPDF = envio2; }
           const datos = D.parsear(tl);
+          window._presuDatosPdf = { datos, tl }; // los usa "🛵 Mandar a Envíos Dentalab"
           const nuevo = _presuCondicionesDesdeDatos(datos);
           if (nuevo) {
             const previo = (_presuCondiciones || '').trim();
@@ -17735,7 +17739,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
       carrito: Array.from(carrito.entries()),
       orden: (_pedidoOrdenManual || []).slice(),
       lista: listaActiva || null,
-      cliente: _presuClienteNombre || '', dni: _presuClienteDni || '', cliYiqi: window._presuClienteYiqi || null,
+      cliente: _presuClienteNombre || '', dni: _presuClienteDni || '', cliYiqi: window._presuClienteYiqi || null, pdfDatos: window._presuDatosPdf || null,
       cond: _presuCondiciones || '', transp: _presuTransporte || '', msg: _presuMsgEnvio || null,
       envio: window._envioDesdePedido ? Object.assign({}, window._envioDesdePedido) : null,
       envAdmin: Object.assign({}, _pedidoEnvioAdmin),
@@ -17753,6 +17757,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     _pedidoOrdenManual = Array.isArray(sn.orden) ? sn.orden.slice() : [];
     _presuClienteNombre = sn.cliente || ''; _presuClienteDni = sn.dni || '';
     _presuCondiciones = sn.cond || ''; _presuTransporte = sn.transp || ''; _presuMsgEnvio = sn.msg || null;
+    window._presuDatosPdf = sn.pdfDatos || null;
     window._envioDesdePedido = sn.envio ? Object.assign({}, sn.envio) : null;
     _pedidoEnvioAdmin = Object.assign({ activo: false, tipo: 'Envío a domicilio', costo: '', editando: false }, sn.envAdmin || {});
     if (sn.modo) _pedidoFullModo = sn.modo;
@@ -17860,6 +17865,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
       refrescar();
     } else { guardarLS(); pintar(); try { if (document.getElementById('pedido-full-backdrop')) abrirVistaCompletaPedido(true); } catch (e) {} }
   };
+  window._cotizYiqiActiva = function(){ const t = _st && tab(_st.activa); return t ? (t.yiqi || '') : ''; };
   window._cotizMarcarYiqi = function(numero){
     iniciar(); const t = _st && tab(_st.activa); if (!t) return;
     t.yiqi = String(numero || '✓'); guardarActiva(); pintar();
@@ -18627,6 +18633,59 @@ if (typeof window.showToast !== 'function') {
     clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, 4200);
   };
 }
+// ── Etapa 2: mandar el pedido que se está armando a "Envíos Dentalab" ──
+// Abre el panel con "+ Nuevo envío" ya completado (lo mismo que hace el módulo al soltar un PDF).
+// No lo guarda solo: lo revisás y tocás "Crear envío".
+window._edMandarPedido = async function(){
+  if (typeof esAdminCatalogo === 'function' && !esAdminCatalogo()) return;
+  const val = id => (document.getElementById(id)?.value || '').trim();
+  const pdf = window._presuDatosPdf || null;
+  const d = Object.assign({}, (pdf && pdf.datos) || {});
+  const cond = (typeof _presuCondicionesTexto === 'function') ? _presuCondicionesTexto() : '';
+  const deCond = rx => { const m = cond.match(rx); return m ? m[1].trim() : ''; };
+  d.cliente = d.cliente || (typeof _presuClienteNombre !== 'undefined' && _presuClienteNombre) || val('cf-nombre');
+  d.nroPedido = d.nroPedido || String((window._cotizYiqiActiva && window._cotizYiqiActiva()) || '').replace(/^ID\s.*/, '');
+  d.telefono = d.telefono || val('cf-tel');
+  const dirForm = [val('cf-direccion'), val('cf-ciudad'), val('cf-provincia')].filter(Boolean).join(', ');
+  d.direccion = d.direccion || deCond(/Direcci[oó]n de env[ií]o\s*:\s*(.+)/i) || dirForm;
+  d.horario = d.horario || deCond(/Horario\s*:\s*(.+)/i) || val('cf-horario-envio');
+  d.fechaEntregaTexto = d.fechaEntregaTexto || deCond(/D[ií]a de entrega\s*:\s*(.+)/i);
+  d.vendedor = d.vendedor || 'Juan Martin Gaffuri';
+  if (!d.cliente && !(typeof carrito !== 'undefined' && carrito.size)) { showToast('Primero armá el pedido o cargá el cliente', 'warn'); return; }
+  let total = 0;
+  try { total = Math.round((calcularSubtotalCarrito() - (descuentoGlobalMontoCarrito() || 0)) + ((_envioPedidoActual() || {}).monto || 0)); } catch (e) {}
+  if (!d.total && total) d.total = total.toLocaleString('es-AR') + ',00';
+  // Cobro: si no vino del PDF, según la forma de pago elegida en el catálogo
+  let cobroCat = null;
+  if (!d.observaciones && !d.condicionVenta) {
+    if (typeof listaActiva !== 'undefined' && listaActiva === 'p1' && medioPagoContado === 'efectivo') cobroCat = 'efectivo';
+    else if (typeof medioPagoContado !== 'undefined' && medioPagoContado === 'transferencia') cobroCat = 'transferencia';
+  }
+  window._edCatAbrir();
+  // esperar a que el módulo esté cargado y con los envíos leídos
+  const t0 = Date.now();
+  while (Date.now() - t0 < 10000 && !(typeof edAbrirModalNuevo === 'function' && typeof _edFirebaseReady !== 'undefined' && _edFirebaseReady)) await new Promise(r => setTimeout(r, 250));
+  if (typeof edAbrirModalNuevo !== 'function') { showToast('⚠ No se pudo abrir Envíos Dentalab', 'error'); return; }
+  edAbrirModalNuevo();
+  await new Promise(r => setTimeout(r, 250));
+  try { edAplicarDatosPdfAlFormulario(d, (pdf && pdf.tl) || []); } catch (e) { console.warn('[Envíos] completar formulario', e); }
+  const g = id => document.getElementById(id);
+  // Fecha: "LUNES 30/11" → 2026-11-30
+  const mF = String(d.fechaEntregaTexto || '').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if (mF && g('ed-f-fecha')) {
+    const hoy = new Date(); let y = mF[3] ? Number(mF[3].length === 2 ? '20' + mF[3] : mF[3]) : hoy.getFullYear();
+    const mm = Number(mF[2]), dd = Number(mF[1]);
+    if (!mF[3] && (mm < hoy.getMonth() + 1 - 6)) y++; // diciembre → enero
+    g('ed-f-fecha').value = `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  }
+  if (cobroCat && g('ed-f-cobro') && !g('ed-f-cobro').value) {
+    g('ed-f-cobro').value = cobroCat; g('ed-f-cobro').dispatchEvent(new Event('change'));
+    if (cobroCat === 'efectivo' && total && g('ed-f-monto')) g('ed-f-monto').value = String(total);
+  }
+  const env = (typeof _envioPedidoActual === 'function') ? _envioPedidoActual() : null;
+  if (env && g('ed-f-costo') && !g('ed-f-costo').value) g('ed-f-costo').value = String(Math.round(env.monto));
+  showToast('🛵 Envío completado con el pedido: revisalo y tocá "Crear envío"', 'ok');
+};
 (function(){
   let cargado = false;
   function cargar(){
@@ -18647,6 +18706,18 @@ if (typeof window.showToast !== 'function') {
     const pintar = () => { try { if (typeof renderEnviosDentalabPanel === 'function') renderEnviosDentalabPanel(); } catch (e) { console.error('[Envíos]', e); } };
     if (yaEstaba) pintar(); else setTimeout(pintar, 1500); // el módulo arranca a leer a los 1,2 s
   };
+  // Atajo: apretar "4" (sin estar escribiendo en un campo) abre Envíos Dentalab
+  document.addEventListener('keydown', e => {
+    if (e.key !== '4' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
+    if (typeof esAdminCatalogo !== 'function' || !esAdminCatalogo()) return;
+    const el = document.activeElement, tag = (el && el.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
+    if (document.getElementById('ed-cat-root')?.classList.contains('abierto')) return;
+    // no con otra ventana abierta encima ni en el modo "Pedido de WhatsApp" (ahí tipear busca)
+    if (document.querySelector('.yqc-bd, #ped-modal-bd, #gcal-backdrop, #pedido-full-backdrop, #presu-backdrop, #zoom-prod-backdrop, #resultados [data-wa-busq]')) return;
+    e.preventDefault();
+    window._edCatAbrir();
+  });
   window._edCatCerrar = function(){
     document.getElementById('ed-cat-root').classList.remove('abierto');
     document.getElementById('panel-envios-dentalab').classList.remove('active');
