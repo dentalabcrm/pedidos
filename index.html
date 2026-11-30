@@ -12584,7 +12584,7 @@ document.addEventListener('keydown', (e) => {
 
   // ── Atajos con números (solo admin, sin estar escribiendo en un campo): ──
   // 1 = "Armá tu pedido" (pantalla principal) · 2 = Pedidos Yiqi · 3 = Mail al depósito
-  const MODALES_ABIERTOS = '.yqc-bd, #ped-modal-bd, #gcal-backdrop, .pwfin-backdrop, #zoom-prod-backdrop, #pedido-full-backdrop, #presu-backdrop, #wa-pedido-backdrop, #admin-login-backdrop';
+  const MODALES_ABIERTOS = '.yqc-bd, #ped-modal-bd, #gcal-backdrop, .pwfin-backdrop, #zoom-prod-backdrop, #pedido-full-backdrop, #presu-backdrop, #wa-pedido-backdrop, #admin-login-backdrop, [id^="ed-"][id$="-bd"], #ed-reprogram-modal, #ed-order-modal';
   function irArmaTuPedido(){
     try { if (window._pyq && window._pyq.cerrar) window._pyq.cerrar(); } catch (e) {}
     const h = Array.from(document.querySelectorAll('#app h1, #app h2, #app h3')).find(x => /arm[aá] tu pedido/i.test(x.textContent || ''));
@@ -18708,6 +18708,16 @@ window._edMandarPedido = async function(){
     const pintar = () => { try { if (typeof renderEnviosDentalabPanel === 'function') renderEnviosDentalabPanel(); } catch (e) { console.error('[Envíos]', e); } };
     if (yaEstaba) pintar(); else setTimeout(pintar, 1500); // el módulo arranca a leer a los 1,2 s
   };
+  // Dentro de Envíos Dentalab, 1 / 2 / 3 llevan a las otras secciones (como en el resto del catálogo):
+  // se cierra Envíos y el atajo de siempre hace lo suyo.
+  document.addEventListener('keydown', e => {
+    if (!['1', '2', '3'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
+    if (!document.getElementById('ed-cat-root')?.classList.contains('abierto')) return;
+    const el = document.activeElement, tag = (el && el.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
+    if (document.querySelector('[id^="ed-"][id$="-bd"], #ed-reprogram-modal, #ed-order-modal')) return; // con una ventana de Envíos abierta, nada
+    window._edCatCerrar();
+  });
   // Atajo: apretar "4" (sin estar escribiendo en un campo) abre Envíos Dentalab
   document.addEventListener('keydown', e => {
     if (e.key !== '4' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
