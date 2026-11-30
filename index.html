@@ -483,6 +483,13 @@
     width:100%;aspect-ratio:1/1;border-radius:9px;object-fit:cover;background:var(--border);margin-bottom:8px;
   }
   img.prod-card-foto{cursor:pointer;}
+  /* Foto con sombra suave que se levanta al pasar el mouse por el producto (grilla y lista) */
+  .prod-foto-marco{ margin-bottom:8px; border-radius:9px; background:#fff; box-shadow:0 2px 6px rgba(15,23,42,.10); transition:transform .18s ease, box-shadow .18s ease; }
+  .prod-foto-marco .prod-card-foto, .prod-foto-marco .prod-carrusel{ margin-bottom:0; }
+  .prod-card:hover .prod-foto-marco{ transform:translateY(-3px) scale(1.02); box-shadow:0 12px 24px rgba(15,23,42,.18), 0 3px 6px rgba(15,23,42,.10); }
+  .prod-row .prod-card-foto{ box-shadow:0 2px 6px rgba(15,23,42,.10); transition:transform .18s ease, box-shadow .18s ease; }
+  .prod-row:hover .prod-card-foto{ transform:translateY(-2px) scale(1.04); box-shadow:0 10px 20px rgba(15,23,42,.18), 0 2px 5px rgba(15,23,42,.10); }
+  [data-theme="dark"] .prod-foto-marco, html[data-theme="dark"] .prod-row .prod-card-foto{ box-shadow:0 2px 8px rgba(0,0,0,.45); }
   .prod-card-foto-vacia{display:flex;align-items:center;justify-content:center;font-size:34px;opacity:.35;}
   .prod-carrusel{position:relative;margin-bottom:8px;}
   .prod-carrusel-track{
@@ -5881,7 +5888,7 @@ function _htmlTarjetaProducto(it, _avisosEsperandoSet){
     const claseTarjeta = `prod-card${(puedeAgregar || qtyEnCarrito > 0) ? ' prod-card-clickeable' : ''}${qtyEnCarrito > 0 ? ' prod-card-en-carrito' : ''}${it.st ? ' prod-card-agotado' : ''}`;
     return `
       <div class="${claseTarjeta}" data-sku="${escHtml(it.s)}"${clickeable} ondragover="_fotoDragOver(event, this)" ondragleave="_fotoDragLeave(this)" ondrop="_fotoDrop(event, '${escHtml(it.s)}', this)" onmouseenter="_fotoHoverSet('${escHtml(it.s)}')" onmouseleave="_fotoHoverClear('${escHtml(it.s)}')">
-        <div style="position:relative;">${foto}${adminIcons}</div>
+        <div class="prod-foto-marco" style="position:relative;">${foto}${adminIcons}</div>
         <div class="prod-card-body">
           <div class="prod-sku${esAdminCatalogo() ? ' prod-sku-admin' : ''}">${escHtml(it.s)}</div>
           <div class="prod-nombre">${escHtml(it.n)}</div>
