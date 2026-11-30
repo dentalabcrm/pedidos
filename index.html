@@ -18195,7 +18195,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
 
 /* ══ Envíos Dentalab (copiado del CRM, con su paleta oscura) ══ */
 #ed-cat-root, [id^="ed-"], [id^="_ed-"] { --bg:#0f172a; --surface:#1e293b; --surface2:#162032; --border:#1e3a5f; --border2:#334155; --text:#e2e8f0; --text1:#e2e8f0; --text2:#94a3b8; --text3:#64748b; --blue:#3b82f6; --purple:#8b5cf6; --green:#10b981; --amber:#f59e0b; --red:#ef4444; font-family:"DM Sans",sans-serif; }
-#ed-cat-root{ position:fixed; inset:0; z-index:9000; background:var(--bg); color:var(--text); display:none; flex-direction:column; }
+#ed-cat-root{ position:fixed; inset:0; z-index:9100; background:var(--bg); color:var(--text); display:none; flex-direction:column; }
 #ed-cat-root.abierto{ display:flex; }
 #ed-cat-root *, [id^="ed-"] *, [id^="_ed-"] *{ box-sizing:border-box; }
 :is(#ed-cat-root, [id^="ed-"], [id^="_ed-"]) :is(input[type=search], select, input[type=text], input[type=number], input[type=date], input[type=time], input[type=tel], input:not([type]), textarea){ background:var(--surface); border:1px solid var(--border2); border-radius:10px; padding:10px 14px; color:var(--text); font-size:13px; font-family:"DM Sans",sans-serif; outline:none; }
@@ -18698,6 +18698,8 @@ window._edMandarPedido = async function(){
   window._edCatAbrir = function(){
     if (typeof esAdminCatalogo === 'function' && !esAdminCatalogo()) { showToast('Iniciá sesión como administrador para ver los envíos', 'warn'); return; }
     const root = document.getElementById('ed-cat-root');
+    // si está abierta la grilla de Pedidos (tecla 2), se cierra para que Envíos quede adelante
+    try { if (window._pyq && typeof window._pyq.cerrar === 'function' && document.getElementById('pyq-bd') && document.getElementById('pyq-bd').style.display !== 'none') window._pyq.cerrar(); } catch (e) {}
     root.classList.add('abierto');
     document.getElementById('panel-envios-dentalab').classList.add('active');
     document.documentElement.style.overflow = 'hidden';
