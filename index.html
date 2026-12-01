@@ -14043,7 +14043,7 @@ function _mailDepTipo(origen, envio, vendedor, obs) {
   return pre + env;
 }
 // Cobro según el estado de pago (y si no hay, la condición de venta). null = dejar el que pone el modal.
-function _mailDepCobro(pago, cond) {
+function _mailDepCobro(pago, cond, obs) {
   const p = String(pago || '').toUpperCase().trim(), c = String(cond || '').toLowerCase();
   if (p === 'TRANSFERENCIA') return 'TRANSFERENCIA';
   if (p === 'EFECTIVO') return 'EFECTIVO';
@@ -14051,9 +14051,17 @@ function _mailDepCobro(pago, cond) {
   if (/LINK DE PAGO/.test(p)) return 'LINK DE PAGO';
   if (p === 'CUENTA CORRIENTE') return 'CUENTA CORRIENTE';
   if (p === 'EN ESPERA') return 'A CONFIRMAR';
+  // Observaciones del pedido: si aclaran cuenta corriente, esa tiene prioridad (ej. "EFECTIVO O CTA CTE");
+  // si nombran un solo medio, se usa ese
+  const o = String(obs || '').toLowerCase();
+  if (/\bcta\.?\s*cte\b|\bcuenta\s+corriente\b|\bc\/c\b/.test(o)) return 'CUENTA CORRIENTE';
+  if (/\btransf(erencia)?\b/.test(o) && !/\befectivo\b/.test(o)) return 'TRANSFERENCIA';
+  if (/\befectivo\b/.test(o) && !/\btransf(erencia)?\b/.test(o)) return 'EFECTIVO';
+  if (/\blink\s+de\s+pago\b|\bmercado\s*pago\b/.test(o)) return 'LINK DE PAGO';
   if (/transferencia/.test(c)) return 'TRANSFERENCIA';
   if (/cuenta corriente/.test(c)) return 'CUENTA CORRIENTE';
   if (/mercado pago|tarjeta/.test(c)) return 'LINK DE PAGO';
+  if (/^contado$/.test(c.trim())) return 'EFECTIVO'; // "Contado" sin otra aclaración: casi siempre es efectivo
   return null;
 }
 // Nombres de vendedor / origen / condición de venta según su ID en Yiqi (para completar el mail desde el N°)
@@ -14090,7 +14098,7 @@ function _mailDepCompletar(d, opts) {
   }
   // 3) Responsable (tipos Web/Jorge/Gregorio/Mostrador) y cobro: se guardan en el modal y se re-aplican
   //    si el modal los pisa al completar N° o cliente (los listeners se ponen una sola vez)
-  bd._mdDatos = { vendedor: d.vendedor, cobro: _mailDepCobro(d.pago, d.cond) };
+  bd._mdDatos = { vendedor: d.vendedor, cobro: _mailDepCobro(d.pago, d.cond, d.obs) };
   const cSel = $('#env-cobro'), rSel = $('#env-web-responsable'), cliIn = $('#env-cliente'), nroIn = $('#env-nro');
   const aplicar = () => {
     const md = bd._mdDatos || {}, wrap = $('#env-web-responsable-wrap');
