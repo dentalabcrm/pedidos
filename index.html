@@ -7828,7 +7828,7 @@ function renderPrincipal(){
 
     ${esAdminCatalogo() ? `
     <div class="barra-admin-precios" style="background:#7c3aed12;border:1px solid #7c3aed40;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <button onclick="_edCatAbrir()" title="Envíos Dentalab (lo mismo que la pestaña del CRM, como Juan Martin Gaffuri) — atajo: tecla 4" style="border:1px solid #0f172a;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;background:#0f172a;color:#fff;display:inline-flex;align-items:center;gap:6px;">🛵 Envíos Dentalab<span id="ed-tab-badge" style="display:none;background:#3b82f6;color:#fff;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-guia-badge" style="display:none;background:#38bdf8;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-cobro-verificar-badge" style="display:none;background:#f59e0b;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span></button>
+      <button onclick="_edCatAbrir()" title="Envíos Dentalab (lo mismo que la pestaña del CRM, como Juan Martin Gaffuri) — atajo: tecla 3" style="border:1px solid #0f172a;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;background:#0f172a;color:#fff;display:inline-flex;align-items:center;gap:6px;">🛵 Envíos Dentalab<span id="ed-tab-badge" style="display:none;background:#3b82f6;color:#fff;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-guia-badge" style="display:none;background:#38bdf8;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-cobro-verificar-badge" style="display:none;background:#f59e0b;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span></button>
       <span style="font-size:12px;font-weight:700;color:#7c3aed;white-space:nowrap;">👁 Vista de precios (solo admin):</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         ${[
@@ -12537,7 +12537,7 @@ document.addEventListener('keydown', (e) => {
       bar = document.createElement('div'); bar.id = 'yqc-bar'; bar.className = 'yqc-bar';
       bar.innerHTML = `<button type="button" id="yqc-b-ped" title="Crea el pedido en Yiqi con los productos, cantidades y precios de este carrito (atajo: Shift + clic del medio)">📤 Cargar pedido en Yiqi</button>
         <button type="button" class="yqc-cli" id="yqc-b-cli" title="Da de alta un cliente nuevo en Yiqi (atajo: Ctrl + clic del medio)">👤 Cargar cliente en Yiqi</button>
-        <button type="button" id="yqc-b-mail" style="background:#fef2f2;border-color:#fecaca;color:#b91c1c" title="Panel del CRM para mandar un pedido al depósito por mail (con el PDF del presupuesto) y después Google Calendar (atajo: 3)">✉ Mail al depósito</button><div class="yqc-ult" id="yqc-ult"></div>`;
+        <button type="button" id="yqc-b-mail" style="background:#fef2f2;border-color:#fecaca;color:#b91c1c" title="Panel del CRM para mandar un pedido al depósito por mail (con el PDF del presupuesto) y después Google Calendar (atajo: 4)">✉ Mail al depósito</button><div class="yqc-ult" id="yqc-ult"></div>`;
       ancla.insertAdjacentElement('afterend', bar);
       $('yqc-b-ped').onclick = abrirPedido;
       $('yqc-b-cli').onclick = () => abrirCliente();
@@ -12592,7 +12592,7 @@ document.addEventListener('keydown', (e) => {
   }
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
-    const n = { Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2, Digit3: 3, Numpad3: 3 }[e.code];
+    const n = { Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2, Digit4: 3, Numpad4: 3 }[e.code]; // el 3 ahora es Envíos Dentalab; Mail al depósito pasó al 4
     if (!n || !esAdmin()) return;
     const el = document.activeElement, tag = (el && el.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
@@ -18710,19 +18710,19 @@ window._edMandarPedido = async function(){
     const pintar = () => { try { if (typeof renderEnviosDentalabPanel === 'function') renderEnviosDentalabPanel(); } catch (e) { console.error('[Envíos]', e); } };
     if (yaEstaba) pintar(); else setTimeout(pintar, 1500); // el módulo arranca a leer a los 1,2 s
   };
-  // Dentro de Envíos Dentalab, 1 / 2 / 3 llevan a las otras secciones (como en el resto del catálogo):
+  // Dentro de Envíos Dentalab, 1 / 2 / 4 llevan a las otras secciones (como en el resto del catálogo):
   // se cierra Envíos y el atajo de siempre hace lo suyo.
   document.addEventListener('keydown', e => {
-    if (!['1', '2', '3'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
+    if (!['1', '2', '4'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
     if (!document.getElementById('ed-cat-root')?.classList.contains('abierto')) return;
     const el = document.activeElement, tag = (el && el.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
     if (document.querySelector('[id^="ed-"][id$="-bd"], #ed-reprogram-modal, #ed-order-modal')) return; // con una ventana de Envíos abierta, nada
     window._edCatCerrar();
   });
-  // Atajo: apretar "4" (sin estar escribiendo en un campo) abre Envíos Dentalab
+  // Atajo: apretar "3" (sin estar escribiendo en un campo) abre Envíos Dentalab
   document.addEventListener('keydown', e => {
-    if (e.key !== '4' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
+    if (e.key !== '3' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
     if (typeof esAdminCatalogo !== 'function' || !esAdminCatalogo()) return;
     const el = document.activeElement, tag = (el && el.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
