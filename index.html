@@ -18207,6 +18207,8 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
 #ed-cat-head h2{ margin:0; font-size:16px; font-weight:800; color:var(--text); flex:1; }
 #ed-cat-head button{ background:var(--surface2); color:var(--text); border:1px solid var(--border2); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer; }
 .ed-comment-toggle{ background:none; border:none; color:var(--text3); font-size:12px; cursor:pointer; padding:2px 0; font-family:'DM Sans',sans-serif; display:flex; align-items:center; gap:5px; }
+/* El aviso flotante "¿Se envió la guía…?" solo se ve dentro de Envíos Dentalab, no en el catálogo */
+body:not(:has(#ed-cat-root.abierto)) #guia-pendiente-float{ display:none !important; }
 #ed-cat-root #panel-envios-dentalab{ flex:1; overflow:auto; padding:18px 22px 40px; }
 .ed-card-draggable{ user-select: text !important; }
 .ed-card-draggable .ed-drag-handle{ user-select: none !important; cursor: grab !important; }
