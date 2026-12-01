@@ -18207,8 +18207,8 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
 #ed-cat-head h2{ margin:0; font-size:16px; font-weight:800; color:var(--text); flex:1; }
 #ed-cat-head button{ background:var(--surface2); color:var(--text); border:1px solid var(--border2); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer; }
 .ed-comment-toggle{ background:none; border:none; color:var(--text3); font-size:12px; cursor:pointer; padding:2px 0; font-family:'DM Sans',sans-serif; display:flex; align-items:center; gap:5px; }
-/* El aviso flotante "¿Se envió la guía…?" solo se ve dentro de Envíos Dentalab, no en el catálogo */
-body:not(:has(#ed-cat-root.abierto)) #guia-pendiente-float{ display:none !important; }
+/* Los avisos flotantes de Envíos (guía, "¿Listo?", abonos, cobros a verificar) solo se ven dentro de Envíos Dentalab (tecla 3), no en el catálogo */
+body:not(:has(#ed-cat-root.abierto)) :is(#guia-pendiente-float, #ed-noent-float-btn, #ed-abono-pendiente-btn, #cobro-verificar-float, [id^="ed-float-"]){ display:none !important; }
 #ed-cat-root #panel-envios-dentalab{ flex:1; overflow:auto; padding:18px 22px 40px; }
 .ed-card-draggable{ user-select: text !important; }
 .ed-card-draggable .ed-drag-handle{ user-select: none !important; cursor: grab !important; }
@@ -18720,6 +18720,22 @@ window._edMandarPedido = async function(){
     if (document.querySelector('[id^="ed-"][id$="-bd"], #ed-reprogram-modal, #ed-order-modal')) return; // con una ventana de Envíos abierta, nada
     window._edCatCerrar();
   });
+  // Dentro de Envíos Dentalab, Retroceso (fuera de un campo) lleva al buscador de envíos, como en el CRM
+  // (va antes que el Retroceso del catálogo, que llevaría al buscador de productos que queda detrás)
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Backspace' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!document.getElementById('ed-cat-root')?.classList.contains('abierto')) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]')) return;
+    const visible = el => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+    if ([...document.querySelectorAll('[id$="modal-bd"],[id$="-modal"],.modal-bd,.modal-overlay,.modal-backdrop')].some(visible)) { e.stopImmediatePropagation(); return; }
+    const inp = [...document.querySelectorAll('#ed-search')].find(visible);
+    e.stopImmediatePropagation();
+    if (!inp) return;
+    e.preventDefault();
+    inp.focus(); inp.select();
+    inp.scrollIntoView({ block: 'nearest' });
+  }, true);
   // Atajo: apretar "3" (sin estar escribiendo en un campo) abre Envíos Dentalab
   document.addEventListener('keydown', e => {
     if (e.key !== '3' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
