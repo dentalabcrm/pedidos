@@ -12216,7 +12216,7 @@ document.addEventListener('keydown', (e) => {
         ${fila('Lista de Precio', `<select id="yqc-c-lidp">${opts(LIDP, listaActualId())}</select>`)}
         ${fila('Condición de Venta', `<select id="yqc-c-cove">${opts(COVE, 3)}</select>`)}
         ${fila('Condición IVA', `<select id="yqc-c-coiv">${opts(COIV_TODOS, dni.length === 11 ? 5 : 7)}</select>`)}
-        ${fila('Vendedor', `<select id="yqc-c-veha">${opts(VEHA, prefs().veha || 4)}</select>`)}
+        ${fila('Vendedor', `<select id="yqc-c-veha">${opts(VEHA, 1)}</select>`)}
         ${fila('Mail', '<input id="yqc-c-mail" type="email" placeholder="cliente@mail.com">')}
         ${fila('Teléfono (TE 1)', '<input id="yqc-c-tel" placeholder="Ej: 11-1234-5678">')}
         ${fila('Domicilio', `<input id="yqc-c-dom" placeholder="Calle 123">`)}
