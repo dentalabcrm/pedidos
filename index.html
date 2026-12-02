@@ -27136,6 +27136,12 @@ function _edMarcarFiltrosActivos(){
   .inv-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
   .inv-chips button{ border:1px solid var(--border); background:var(--panel2); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:700; cursor:pointer; color:var(--text2); font-family:inherit; }
   .inv-chips button.on{ background:#fef3c7; border-color:#f59e0b; color:#92400e; }
+  .inv-chips:focus{ outline:none; }
+  .inv-chips:focus button.kb{ outline:2px solid #0284c7; outline-offset:2px; }
+  .inv-chips:focus{ box-shadow:0 0 0 2px rgba(2,132,199,.25); border-radius:10px; }
+  .inv-card.kb{ outline:3px solid #0284c7; outline-offset:2px; }
+  .inv-teclas{ font-size:11px; color:var(--text3); margin-top:10px; text-align:center; }
+  @media (hover:none){ .inv-teclas{ display:none; } }
   .inv-lbl{ font-size:11.5px; font-weight:800; color:var(--text3); margin-top:10px; display:block; letter-spacing:.3px; }
   .inv-in{ width:100%; border:1px solid var(--border); border-radius:10px; padding:9px 11px; font-size:14px; background:var(--panel); color:var(--text); font-family:inherit; }
   .inv-aviso{ background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:10px; }
@@ -27281,7 +27287,7 @@ function _edMarcarFiltrosActivos(){
       b.innerHTML = `
         <div id="inv-aviso-quien"></div>
         <div class="inv-buscar">
-          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad" oninput="_inv.q(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.q(this.value,true);const f=document.querySelector('#inv-res .inv-card'); if(f) f.click();}">
+          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
           <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
         </div>
         <div id="inv-res"></div>`;
@@ -27294,6 +27300,7 @@ function _edMarcarFiltrosActivos(){
   }
   function pintarResultados(){
     const box = $('inv-res'); if (!box) return;
+    S.sel = -1;
     const txt = String(S.q || '').trim();
     if (txt) {
       const res = buscar(txt);
@@ -27306,6 +27313,8 @@ function _edMarcarFiltrosActivos(){
   }
 
   // ── Ficha para cargar / editar ──
+  // Opciones de vencimiento (las mismas de la lista desplegable del Excel). Sin elegir = "No corresponde".
+  const VENC_OPC = ['Vencimiento 2028 en adelante', 'Vencimiento Julio a Diciembre', 'Vencimiento Abril a Junio', 'Vencimiento antes de Marzo', 'No corresponde'];
   const CHIPS = ['Discontinuado', 'Roto', 'Vencido', 'Sin etiqueta', 'Muestra'];
   function abrirFicha(opt){
     // opt: { sku, id (editar), manual }
@@ -27319,27 +27328,88 @@ function _edMarcarFiltrosActivos(){
     bd.innerHTML = `<div id="inv-ficha">
       ${it && it.img ? `<img src="${foto(it, 500)}" alt="">` : ''}
       ${manual ? `<div style="font-size:15px;font-weight:800;">Producto que no está en el catálogo</div>
-        <label class="inv-lbl">CÓDIGO / SKU</label><input id="inv-f-sku" class="inv-in" value="${esc(sku)}" placeholder="Ej. 70272">
-        <label class="inv-lbl">DESCRIPCIÓN</label><input id="inv-f-desc" class="inv-in" value="${esc(ed ? ed.desc : '')}" placeholder="Nombre del producto">`
+        <label class="inv-lbl">CÓDIGO / SKU</label><input id="inv-f-sku" data-nav class="inv-in" value="${esc(sku)}" placeholder="Ej. 70272">
+        <label class="inv-lbl">DESCRIPCIÓN</label><input id="inv-f-desc" data-nav class="inv-in" value="${esc(ed ? ed.desc : '')}" placeholder="Nombre del producto">`
       : `<div style="font-size:12px;font-weight:800;color:#0284c7;font-family:'DM Mono',monospace;margin-top:8px;">${esc(sku)}</div>
          <div style="font-size:16px;font-weight:800;line-height:1.3;">${esc(it ? it.n : (ed && ed.desc) || sku)}</div>`}
       <div style="font-size:12px;color:var(--text3);margin-top:4px;">Sector <b>${esc(ed ? ed.sector : S.sector)}</b>${ed ? ' · editando lo que cargó ' + esc(ed.quien || '') : ''}</div>
       ${previos.length ? `<div class="inv-aviso" style="margin-top:8px;">Ya cargado en este sector: ${previos.map(c => `<b>${esc(c.cant)}</b>${c.venc ? ' (vence ' + esc(c.venc) + ')' : ''}`).join(' + ')}. Lo que cargues ahora se <b>suma</b> como otro renglón (por ej. otro lote). Para corregir, usá ✏️ en la lista.</div>` : ''}
       <label class="inv-lbl">CANTIDAD</label>
-      <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" type="number" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.guardar();}"><button type="button" onclick="_inv.mas(1)">+</button></div>
+      <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" data-nav type="number" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0"><button type="button" onclick="_inv.mas(1)">+</button></div>
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
-      <input id="inv-f-venc" class="inv-in" value="${esc(ed ? ed.venc || '' : '')}" placeholder="Ej. 03/2027 — dejalo vacío si no corresponde" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.guardar();}">
+      <input type="hidden" id="inv-f-venc" value="${esc(ed ? ed.venc || '' : '')}">
+      <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(ed && ed.venc && !VENC_OPC.includes(ed.venc) ? [ed.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${(ed && ed.venc ? ed.venc : '') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
       <label class="inv-lbl">OBSERVACIONES (opcional)</label>
-      <div class="inv-chips">${CHIPS.map(c => `<button type="button" onclick="_inv.chip(this,'${c}')" class="${ed && (ed.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
-      <input id="inv-f-obs" class="inv-in" value="${esc(ed ? ed.obs || '' : '')}" placeholder="Algo para aclarar" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.guardar();}">
+      <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${ed && (ed.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
+      <input id="inv-f-obs" data-nav class="inv-in" value="${esc(ed ? ed.obs || '' : '')}" placeholder="Algo para aclarar">
       <input type="hidden" id="inv-f-id" value="${esc(opt.id || '')}"><input type="hidden" id="inv-f-skufijo" value="${esc(manual ? '' : sku)}">
       <div style="display:flex;gap:8px;margin-top:14px;">
         <button class="inv-btn" style="flex:1;padding:12px;" onclick="_inv.cerrarFicha()">Cancelar</button>
         <button class="inv-btn ok" style="flex:2;padding:12px;font-size:15px;" onclick="_inv.guardar()">✓ Guardar</button>
-      </div></div>`;
+      </div><div class="inv-teclas">↑ ↓ moverse · ← → recorrer opciones · Enter elegir opción · Enter en Cantidad o en el texto: guardar · Ctrl+Enter guardar · Esc cancelar</div></div>`;
     document.body.appendChild(bd);
     bd.addEventListener('click', e => { if (e.target === bd) cerrarFicha(); });
+    bd.addEventListener('keydown', teclaFicha);
     setTimeout(() => { if (bd.contains(document.activeElement) && document.activeElement !== bd) return; const f = manual && !ed ? $('inv-f-sku') : $('inv-f-cant'); if (f) { f.focus(); f.select && f.select(); } }, 30);
+  }
+  // ── Teclado ──
+  // Resultados: flechas para moverse entre las tarjetas, Enter abre la marcada (o la primera).
+  function teclaQ(e, inp){
+    const cards = [...document.querySelectorAll('#inv-res .inv-card')];
+    const k = e.key;
+    if (k === 'Enter') { e.preventDefault(); clearTimeout(S._tq); if (inp.value !== S.q || !cards.length) { S.q = inp.value; pintarResultados(); } const cs = [...document.querySelectorAll('#inv-res .inv-card')]; const c = cs[S.sel >= 0 ? S.sel : 0]; if (c) c.click(); return; }
+    if (!cards.length || !['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(k)) return;
+    if ((k === 'ArrowLeft' || k === 'ArrowRight') && S.sel < 0) return; // sin tarjeta marcada, mueven el cursor del texto
+    e.preventDefault();
+    const top0 = cards[0].offsetTop; let porFila = cards.findIndex(c => c.offsetTop !== top0); if (porFila < 1) porFila = cards.length;
+    let i = S.sel;
+    if (k === 'ArrowDown') i = i < 0 ? 0 : Math.min(cards.length - 1, i + porFila);
+    else if (k === 'ArrowUp') i = i - porFila < 0 ? -1 : i - porFila;
+    else if (k === 'ArrowRight') i = Math.min(cards.length - 1, i + 1);
+    else if (k === 'ArrowLeft') i = Math.max(0, i - 1);
+    S.sel = i;
+    cards.forEach((c, n) => c.classList.toggle('kb', n === i));
+    if (i >= 0) cards[i].scrollIntoView({ block: 'nearest' });
+  }
+  // Ficha: ↑↓ entre los campos, ←→ entre las opciones (vencimiento se elige directo), Espacio marca, Enter guarda.
+  function kbChip(row, d){
+    const bs = [...row.querySelectorAll('button')]; if (!bs.length) return null;
+    let i = bs.findIndex(b => b.classList.contains('kb'));
+    if (i < 0) { i = bs.findIndex(b => b.classList.contains('on')); if (i < 0 && d > 0) i = -1; if (i < 0 && d < 0) i = bs.length; }
+    if (d) i = Math.max(0, Math.min(bs.length - 1, i + d)); else if (i < 0 || i >= bs.length) i = 0;
+    bs.forEach((b, n) => b.classList.toggle('kb', n === i));
+    return bs[i];
+  }
+  function teclaFicha(e){
+    const ficha = document.getElementById('inv-ficha'); if (!ficha) return;
+    const filas = [...ficha.querySelectorAll('[data-nav]')];
+    const act = document.activeElement;
+    const fila = filas.find(f => f === act || f.contains(act));
+    const k = e.key;
+    const enChips = !!(fila && fila.classList.contains('inv-chips'));
+    // Enter sobre las opciones (vencimiento / observaciones) las elige; en cualquier otro lado guarda. Ctrl+Enter guarda siempre.
+    if (k === 'Enter' && enChips && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      const b = fila.querySelector('button.kb') || kbChip(fila, 0);
+      if (b) b.click();
+      if (fila.classList.contains('inv-venc')) { const i = filas.indexOf(fila), sig = filas[i + 1]; if (sig) { sig.focus(); if (sig.classList.contains('inv-chips')) kbChip(sig, 0); } }
+      return;
+    }
+    if (k === 'Enter') { if (act && act.tagName === 'BUTTON' && !enChips) return; e.preventDefault(); guardar(); return; }
+    if (k === 'ArrowDown' || k === 'ArrowUp') {
+      e.preventDefault();
+      let i = filas.indexOf(fila); i = k === 'ArrowDown' ? Math.min(filas.length - 1, i + 1) : Math.max(0, i - 1);
+      const f = filas[i]; f.focus(); if (f.select) f.select();
+      if (f.classList.contains('inv-chips')) kbChip(f, 0);
+      return;
+    }
+    if (!fila || !fila.classList.contains('inv-chips')) return;
+    if (k === 'ArrowLeft' || k === 'ArrowRight') {
+      e.preventDefault();
+      kbChip(fila, k === 'ArrowRight' ? 1 : -1);
+      return;
+    }
+    if (k === ' ') { e.preventDefault(); const b = fila.querySelector('button.kb') || kbChip(fila, 0); if (b) b.click(); }
   }
   function cerrarFicha(){ const habia = document.getElementById('inv-ficha-bd'); if (!habia) return; habia.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
   function guardar(){
@@ -27408,7 +27478,7 @@ function _edMarcarFiltrosActivos(){
   // librerías de afuera: el .xlsx se escribe a mano (XML + zip).
   const XL_STYLES = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-m\"/><numFmt numFmtId=\"165\" formatCode=\"yyyy-mm\"/><\/numFmts><fonts count=\"8\"><font><sz val=\"10.0\"/><color rgb=\"FF000000\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font><sz val=\"13.0\"/><color theme=\"1\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font><color theme=\"1\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font><b/><sz val=\"8.0\"/><color rgb=\"FF999999\"/><name val=\"Montserrat\"/><\/font><font><b/><sz val=\"11.0\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/><\/font><font><sz val=\"11.0\"/><color theme=\"1\"/><name val=\"Calibri\"/><\/font><font><sz val=\"12.0\"/><color theme=\"1\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font/><\/fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/><\/fill><fill><patternFill patternType=\"lightGray\"/><\/fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFFFF\"/><bgColor rgb=\"FFFFFFFF\"/><\/patternFill><\/fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF5F9EA0\"/><bgColor rgb=\"FF5F9EA0\"/><\/patternFill><\/fill><\/fills><borders count=\"5\"><border/><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><border><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><border><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><\/borders><cellStyleXfs count=\"1\"><xf borderId=\"0\" fillId=\"0\" fontId=\"0\" numFmtId=\"0\" applyAlignment=\"1\" applyFont=\"1\"/><\/cellStyleXfs><cellXfs count=\"39\"><xf borderId=\"0\" fillId=\"0\" fontId=\"0\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"1\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"1\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"1\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"1\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"4\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"right\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"49\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"49\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"49\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"1\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"2\" fontId=\"3\" numFmtId=\"1\" xfId=\"0\" applyAlignment=\"1\" applyFill=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"center\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"3\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"3\" fontId=\"4\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFill=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"3\" fontId=\"4\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyFont=\"1\"/><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"164\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"165\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\"/><\/xf><xf borderId=\"1\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyBorder=\"1\" applyFont=\"1\"><alignment horizontal=\"center\" readingOrder=\"0\" vertical=\"center\"/><\/xf><xf borderId=\"2\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyBorder=\"1\" applyFont=\"1\"><alignment horizontal=\"center\" readingOrder=\"0\" vertical=\"center\"/><\/xf><xf borderId=\"3\" fillId=\"0\" fontId=\"7\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><xf borderId=\"4\" fillId=\"0\" fontId=\"7\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><xf borderId=\"0\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/><\/xf><xf borderId=\"1\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><xf borderId=\"2\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><\/cellXfs><cellStyles count=\"1\"><cellStyle xfId=\"0\" name=\"Normal\" builtinId=\"0\"/><\/cellStyles><dxfs count=\"6\"><dxf><font/><fill><patternFill patternType=\"none\"/><\/fill><border/><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF356854\"/><bgColor rgb=\"FF356854\"/><\/patternFill><\/fill><border/><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFFFF\"/><bgColor rgb=\"FFFFFFFF\"/><\/patternFill><\/fill><border/><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF6F8F9\"/><bgColor rgb=\"FFF6F8F9\"/><\/patternFill><\/fill><border/><\/dxf><dxf><border><left style=\"thin\"><color rgb=\"FF356854\"/><\/left><right style=\"thin\"><color rgb=\"FF356854\"/><\/right><top style=\"thin\"><color rgb=\"FF356854\"/><\/top><bottom style=\"thin\"><color rgb=\"FF356854\"/><\/bottom><\/border><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF535FC1\"/><bgColor rgb=\"FF535FC1\"/><\/patternFill><\/fill><border/><\/dxf><\/dxfs><tableStyles count=\"2\"><tableStyle count=\"4\" pivot=\"0\" name=\"Registro de productos-style\"><tableStyleElement dxfId=\"1\" type=\"headerRow\"/><tableStyleElement dxfId=\"2\" type=\"firstRowStripe\"/><tableStyleElement dxfId=\"3\" type=\"secondRowStripe\"/><tableStyleElement dxfId=\"4\" size=\"0\" type=\"wholeTable\"/><\/tableStyle><tableStyle count=\"4\" pivot=\"0\" name=\"Registro de productos-style 2\"><tableStyleElement dxfId=\"5\" type=\"headerRow\"/><tableStyleElement dxfId=\"2\" type=\"firstRowStripe\"/><tableStyleElement dxfId=\"3\" type=\"secondRowStripe\"/><tableStyleElement dxfId=\"4\" size=\"0\" type=\"wholeTable\"/><\/tableStyle><\/tableStyles><\/styleSheet>";
   const XL_THEME = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" name=\"Sheets\"><a:themeElements><a:clrScheme name=\"Sheets\"><a:dk1><a:srgbClr val=\"000000\"/><\/a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/><\/a:lt1><a:dk2><a:srgbClr val=\"000000\"/><\/a:dk2><a:lt2><a:srgbClr val=\"FFFFFF\"/><\/a:lt2><a:accent1><a:srgbClr val=\"4285F4\"/><\/a:accent1><a:accent2><a:srgbClr val=\"EA4335\"/><\/a:accent2><a:accent3><a:srgbClr val=\"FBBC04\"/><\/a:accent3><a:accent4><a:srgbClr val=\"34A853\"/><\/a:accent4><a:accent5><a:srgbClr val=\"FF6D01\"/><\/a:accent5><a:accent6><a:srgbClr val=\"46BDC6\"/><\/a:accent6><a:hlink><a:srgbClr val=\"1155CC\"/><\/a:hlink><a:folHlink><a:srgbClr val=\"1155CC\"/><\/a:folHlink><\/a:clrScheme><a:fontScheme name=\"Sheets\"><a:majorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"Arial\"/><a:cs typeface=\"Arial\"/><\/a:majorFont><a:minorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"Arial\"/><a:cs typeface=\"Arial\"/><\/a:minorFont><\/a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"110000\"/><a:satMod val=\"105000\"/><a:tint val=\"67000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"103000\"/><a:tint val=\"73000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"109000\"/><a:tint val=\"81000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:satMod val=\"103000\"/><a:lumMod val=\"102000\"/><a:tint val=\"94000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:satMod val=\"110000\"/><a:lumMod val=\"100000\"/><a:shade val=\"100000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"99000\"/><a:satMod val=\"120000\"/><a:shade val=\"78000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><\/a:fillStyleLst><a:lnStyleLst><a:ln w=\"6350\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><a:ln w=\"12700\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><a:ln w=\"19050\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><\/a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/><\/a:effectStyle><a:effectStyle><a:effectLst/><\/a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"57150\" dist=\"19050\" dir=\"5400000\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"000000\"><a:alpha val=\"63000\"/><\/a:srgbClr><\/a:outerShdw><\/a:effectLst><\/a:effectStyle><\/a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"><a:tint val=\"95000\"/><a:satMod val=\"170000\"/><\/a:schemeClr><\/a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"93000\"/><a:satMod val=\"150000\"/><a:shade val=\"98000\"/><a:lumMod val=\"102000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:tint val=\"98000\"/><a:satMod val=\"130000\"/><a:shade val=\"90000\"/><a:lumMod val=\"103000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"63000\"/><a:satMod val=\"120000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><\/a:bgFillStyleLst><\/a:fmtScheme><\/a:themeElements><\/a:theme>";
-  const VENC_LISTA = 'Vencimiento 2027 en adelante,Vencimiento Julio a Diciembre,Vencimiento Abril a Junio,Vencimiento antes de Marzo,No corresponde';
+  const VENC_LISTA = VENC_OPC.join(',');
   const xe = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -27659,6 +27729,8 @@ function _edMarcarFiltrosActivos(){
     editar(id){ abrirFicha({ id }); },
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
     mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); i.focus(); },
+    teclaQ,
+    venc(btn){ const i = $('inv-f-venc'); const on = !btn.classList.contains('on'); btn.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); if (on) btn.classList.add('on'); i.value = on ? btn.dataset.v : ''; },
     chip(btn, t){ const i = $('inv-f-obs'); let v = i.value.split(/\s*,\s*/).filter(Boolean); if (v.includes(t)) v = v.filter(x => x !== t); else v.push(t); i.value = v.join(', '); btn.classList.toggle('on'); },
     guardar, cerrarFicha, exportar,
     yiqi(v){ if (v && !confirm('Esto muestra el stock de Yiqi. Conviene usarlo cuando terminen de contar. ¿Mostrar?')) return; S.verYiqi = v; pintar(); }
@@ -27674,6 +27746,18 @@ function _edMarcarFiltrosActivos(){
   window._invCerrar = function(){ cerrarFicha(); cerrarSectores(); $('inv-root').classList.remove('abierto'); document.documentElement.style.overflow = ''; };
   // Esc cierra la ficha
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('inv-sec-bd') && !document.getElementById('inv-ficha-bd')) { e.preventDefault(); e.stopPropagation(); cerrarSectores(); return; } if (e.key === 'Escape' && document.getElementById('inv-ficha-bd')) { e.preventDefault(); e.stopPropagation(); cerrarFicha(); } }, true);
+  // Retroceso (sin estar escribiendo en un campo): va directo al buscador de Inventario, como en el CRM.
+  // En captura, para ganarle al atajo del catálogo que manda el foco al buscador principal (que queda tapado).
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Backspace' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$('inv-root').classList.contains('abierto') || document.getElementById('inv-ficha-bd') || document.getElementById('inv-sec-bd')) return;
+    const el = document.activeElement, tag = (el && el.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (S.tab !== 'contar') { S.tab = 'contar'; pintar(); }
+    const q = $('inv-q');
+    if (q) { q.focus(); q.select(); q.scrollIntoView({ block: 'nearest' }); } else if (!S.sector) panelSectores();
+  }, true);
   // Atajo 5: Inventario. Dentro de Inventario, 1-4 llevan a las otras secciones.
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
