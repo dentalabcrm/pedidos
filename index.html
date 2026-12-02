@@ -27123,6 +27123,9 @@ function _edMarcarFiltrosActivos(){
   .inv-tabla th{ text-align:left; background:var(--panel2); padding:7px 9px; font-size:11.5px; color:var(--text2); }
   .inv-tabla td{ padding:6px 9px; border-top:1px solid var(--border); vertical-align:top; }
   .inv-tabla-sec td{ vertical-align:middle; }
+  .inv-tabla-sec tr.kb td{ background:#e0f2fe; }
+  .inv-tabla-sec tr.kb td:first-child{ box-shadow:inset 4px 0 0 #0284c7; }
+  .inv-tabla-sec tr[data-sku]:hover td{ background:#f0f9ff; }
   .inv-qq{ position:absolute; left:6px; right:6px; bottom:6px; background:#0c447c; border-radius:10px; padding:6px; box-shadow:0 8px 20px rgba(0,0,0,.25); z-index:2; }
   .inv-qq small{ display:block; color:#cfe6ff; font-size:10.5px; font-weight:700; margin-bottom:4px; line-height:1.2; }
   .inv-qq input{ width:100%; height:40px; font-size:22px; font-weight:800; text-align:center; border:none; border-radius:8px; font-family:inherit; }
@@ -27278,7 +27281,7 @@ function _edMarcarFiltrosActivos(){
       <tr><th style="width:56px">Foto</th><th>SKU</th><th>Producto</th><th>Vencimiento</th><th>Obs.</th><th>Quién · hora</th><th class="num">Total</th><th></th></tr>
       ${L.map(c => {
         const it = catalogoBySku.get(c.sku);
-        return `<tr>
+        return `<tr data-sku="${esc(c.sku)}" onclick="if(!event.target.closest('button'))_inv.ficha(this.dataset.sku)" style="cursor:pointer;">
           <td>${it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;display:block;">` : `<span style="font-size:22px;">🦷</span>`}</td>
           <td style="white-space:nowrap;font-family:'DM Mono',monospace;font-weight:700;color:#0284c7;">${esc(c.sku)}${c.manual ? ' <small style="color:var(--text3);font-family:inherit;">manual</small>' : ''}</td>
           <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
@@ -27361,7 +27364,7 @@ function _edMarcarFiltrosActivos(){
         <label class="inv-lbl">CÓDIGO / SKU</label><input id="inv-f-sku" data-nav class="inv-in" value="${esc(sku)}" placeholder="Ej. 70272">
         <label class="inv-lbl">DESCRIPCIÓN</label><input id="inv-f-desc" data-nav class="inv-in" value="${esc(ed ? ed.desc : '')}" placeholder="Nombre del producto">`
       : `<div style="font-size:12px;font-weight:800;color:#0284c7;font-family:'DM Mono',monospace;margin-top:8px;">${esc(sku)}</div>
-         <div style="font-size:16px;font-weight:800;line-height:1.3;">${esc(it ? it.n : (ed && ed.desc) || sku)}</div>`}
+         <div style="font-size:16px;font-weight:800;line-height:1.3;">${esc(it ? it.n : (ed && ed.desc) || (dest && dest.desc) || sku)}</div>`}
       <div style="font-size:12px;color:var(--text3);margin-top:4px;">Sector <b>${esc(ed ? ed.sector : S.sector)}</b>${ed ? ' · editando lo que cargó ' + esc(ed.quien || '') : ''}</div>
       ${dest ? `<div class="inv-aviso" style="margin-top:8px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
           Ya contado en este sector: <b style="font-size:16px;">${totPrev}</b>
@@ -27396,8 +27399,22 @@ function _edMarcarFiltrosActivos(){
   function teclaQ(e, inp){
     const cards = [...document.querySelectorAll('#inv-res .inv-card')];
     const k = e.key;
+    const filaSel = document.querySelector('#inv-res .inv-tabla-sec tr.kb');
+    if (k === 'Enter' && filaSel && !inp.value.trim()) { e.preventDefault(); abrirFicha({ sku: filaSel.dataset.sku }); return; }
     if (k === 'Enter') { e.preventDefault(); clearTimeout(S._tq); if (inp.value !== S.q || !cards.length) { S.q = inp.value; pintarResultados(); } const cs = [...document.querySelectorAll('#inv-res .inv-card')]; const c = cs[S.sel >= 0 ? S.sel : 0]; if (c) c.click(); return; }
-    if (!cards.length || !['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(k)) return;
+    if (!cards.length) {
+      // Sin búsqueda: ↑↓ recorren la lista de lo contado en el sector y Enter abre la ficha
+      // (con Sumar / Quitar / Otro lote aparte, igual que desde la búsqueda).
+      const filas = [...document.querySelectorAll('#inv-res .inv-tabla-sec tr[data-sku]')];
+      if (!filas.length || (k !== 'ArrowDown' && k !== 'ArrowUp')) return;
+      e.preventDefault();
+      let i = filas.findIndex(f => f.classList.contains('kb'));
+      i = k === 'ArrowDown' ? Math.min(filas.length - 1, i + 1) : i - 1;
+      filas.forEach((f, n) => f.classList.toggle('kb', n === i));
+      if (i >= 0) filas[i].scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(k)) return;
     if ((k === 'ArrowLeft' || k === 'ArrowRight') && S.sel < 0) return; // sin tarjeta marcada, mueven el cursor del texto
     e.preventDefault();
     const top0 = cards[0].offsetTop; let porFila = cards.findIndex(c => c.offsetTop !== top0); if (porFila < 1) porFila = cards.length;
@@ -27458,9 +27475,10 @@ function _edMarcarFiltrosActivos(){
     const manual = !!$('inv-f-sku');
     const sku = manual ? String($('inv-f-sku').value).trim() : $('inv-f-skufijo').value;
     const it = catalogoBySku.get(sku);
-    const desc = manual ? String($('inv-f-desc').value).trim() : (it ? it.n : (id && S.conteos[id] ? S.conteos[id].desc : ''));
+    const destC = $('inv-f-dest') && S.conteos[$('inv-f-dest').value];
+    const desc = manual ? String($('inv-f-desc').value).trim() : (it ? it.n : (id && S.conteos[id] ? S.conteos[id].desc : (destC ? destC.desc || '' : '')));
     if (!sku && !desc) { aviso('Poné el código o la descripción', 'warn'); return; }
-    const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), manual: manual && !it };
+    const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), manual: (manual || !!(destC && destC.manual)) && !it };
     let pr;
     const modo = $('inv-f-modo') ? $('inv-f-modo').value : '';
     const destId = $('inv-f-dest') ? $('inv-f-dest').value : '';
