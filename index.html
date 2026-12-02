@@ -27261,13 +27261,13 @@ function _edMarcarFiltrosActivos(){
     const ds = delSector(it.s), tot = ds.reduce((a, c) => a + (Number(c.cant) || 0), 0), otros = enOtros(it.s);
     return `<div class="inv-card${ds.length ? ' contado' : ''}" onclick="_inv.ficha('${esc(it.s)}')">
       ${ds.length ? `<span class="b">✓ ${tot}</span>` : ''}
-      ${it.img ? `<img src="${foto(it)}" loading="lazy" alt="">` : `<div class="inv-sinfoto">🦷</div>`}
+      ${it.img ? `<img src="${foto(it)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<div class="inv-sinfoto">🦷</div>`}
       <span class="s">${esc(it.s)}</span><span class="n">${esc(it.n)}</span>
       ${otros ? `<span class="o">También en ${esc(otros)}</span>` : ''}</div>`;
   }
   function filaConteo(c, conFoto){
     const it = catalogoBySku.get(c.sku);
-    return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" alt="">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
+    return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
       <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}</small></div>
       <span class="c">${esc(c.cant)}</span>
       <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
@@ -27326,7 +27326,7 @@ function _edMarcarFiltrosActivos(){
     const previos = !opt.id && sku ? delSector(sku) : [];
     const bd = document.createElement('div'); bd.id = 'inv-ficha-bd';
     bd.innerHTML = `<div id="inv-ficha">
-      ${it && it.img ? `<img src="${foto(it, 500)}" alt="">` : ''}
+      ${it && it.img ? `<img src="${foto(it, 500)}" alt="" onerror="_inv.fotoError(this)">` : ''}
       ${manual ? `<div style="font-size:15px;font-weight:800;">Producto que no está en el catálogo</div>
         <label class="inv-lbl">CÓDIGO / SKU</label><input id="inv-f-sku" data-nav class="inv-in" value="${esc(sku)}" placeholder="Ej. 70272">
         <label class="inv-lbl">DESCRIPCIÓN</label><input id="inv-f-desc" data-nav class="inv-in" value="${esc(ed ? ed.desc : '')}" placeholder="Nombre del producto">`
@@ -27718,7 +27718,7 @@ function _edMarcarFiltrosActivos(){
   // ── API para los botones ──
   window._inv = {
     tab(t){ S.tab = t; pintar(); },
-    q(v, ya){ S.q = v; clearTimeout(S._tq); if (ya) pintarResultados(); else S._tq = setTimeout(pintarResultados, 150); },
+    q(v, ya){ S.q = v; clearTimeout(S._tq); if (ya) pintarResultados(); else S._tq = setTimeout(pintarResultados, 250); },
     qRes(v){ S.qRes = v; S._focoRes = true; clearTimeout(S._tr); S._tr = setTimeout(pintarResumen, 150); },
     setQuien(v){ S.quien = v.trim(); try { localStorage.setItem(LS_QUIEN, S.quien); } catch (e) {} },
     elegirInv(id){ if (id && id !== S.inv) escucharInv(id); },
@@ -27730,6 +27730,20 @@ function _edMarcarFiltrosActivos(){
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
     mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); i.focus(); },
     teclaQ,
+    // Google frena las miniaturas de Drive cuando se piden muchas juntas: se reintenta varias
+    // veces con espera creciente (igual que en el catálogo) antes de mostrar el dientito.
+    fotoError(img){
+      const n = parseInt(img.dataset.reint || '0', 10);
+      if (!img.dataset.base) img.dataset.base = img.src;
+      if (n < 6) {
+        img.dataset.reint = String(n + 1);
+        setTimeout(() => { if (img.isConnected) img.src = img.dataset.base + '&_r=' + Date.now(); }, 800 + n * 1200 + Math.random() * 1500);
+        return;
+      }
+      img.onerror = null; img.removeAttribute('src');
+      img.style.cssText += ';background:#fff url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ctext x=%2250%25%22 y=%2260%25%22 font-size=%2222%22 text-anchor=%22middle%22 fill=%22%23cbd5e1%22%3E%F0%9F%A6%B7%3C/text%3E%3C/svg%3E") center/50% no-repeat';
+      img.title = 'No cargó la foto';
+    },
     venc(btn){ const i = $('inv-f-venc'); const on = !btn.classList.contains('on'); btn.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); if (on) btn.classList.add('on'); i.value = on ? btn.dataset.v : ''; },
     chip(btn, t){ const i = $('inv-f-obs'); let v = i.value.split(/\s*,\s*/).filter(Boolean); if (v.includes(t)) v = v.filter(x => x !== t); else v.push(t); i.value = v.join(', '); btn.classList.toggle('on'); },
     guardar, cerrarFicha, exportar,
