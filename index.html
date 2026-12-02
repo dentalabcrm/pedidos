@@ -18288,6 +18288,11 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
 #ed-cat-head h2{ margin:0; font-size:16px; font-weight:800; color:var(--text); flex:1; }
 #ed-cat-head button{ background:var(--surface2); color:var(--text); border:1px solid var(--border2); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer; }
 .ed-comment-toggle{ background:none; border:none; color:var(--text3); font-size:12px; cursor:pointer; padding:2px 0; font-family:'DM Sans',sans-serif; display:flex; align-items:center; gap:5px; }
+
+/* Envíos Dentalab: filtro activo → borde naranja que titila */
+@keyframes edFilParpadeo{ 0%,100%{ box-shadow:0 0 0 2px rgba(245,158,11,.95), 0 0 10px rgba(245,158,11,.55); } 50%{ box-shadow:0 0 0 2px rgba(245,158,11,.25), 0 0 0 rgba(245,158,11,0); } }
+.ed-fil-on{ border-color:#f59e0b !important; animation:edFilParpadeo 1.3s ease-in-out infinite; border-radius:8px; }
+label.ed-fil-on{ color:#f59e0b !important; font-weight:700; padding:2px 6px; }
 /* Los avisos flotantes de Envíos (guía, "¿Listo?", abonos, cobros a verificar) solo se ven dentro de Envíos Dentalab (tecla 3), no en el catálogo */
 body:not(:has(#ed-cat-root.abierto)) :is(#guia-pendiente-float, #ed-noent-float-btn, #ed-abono-pendiente-btn, #cobro-verificar-float, [id^="ed-float-"]){ display:none !important; }
 #ed-cat-root #panel-envios-dentalab{ flex:1; overflow:auto; padding:18px 22px 40px; }
@@ -27041,6 +27046,32 @@ window.edReprogramarSinAsignar = function() {
   // ── Iniciar listener de comentarios de Envíos Dentalab ──
   setTimeout(edInitCommentListener, 2000);
 
+
+// ── Filtros activos que titilan (pedido de Alex): se ve de un vistazo qué filtro está puesto ──
+function _edMarcarFiltrosActivos(){
+  try {
+    const F = (typeof _edFiltros !== 'undefined') ? _edFiltros : {};
+    const marcar = (el, on) => { if (el) el.classList.toggle('ed-fil-on', !!on); };
+    ['repartidor', 'estado', 'transporte', 'cobro'].forEach(k => marcar(document.getElementById('ed-fil-' + k), F[k] && F[k] !== 'todos'));
+    document.querySelectorAll('#ed-search').forEach(el => marcar(el, (F.busqueda || '').trim()));
+    document.querySelectorAll('button[onclick*="soloPendienteVerificar=!"]').forEach(el => marcar(el, F.soloPendienteVerificar));
+    document.querySelectorAll('input[onchange*="buscarTodasFechas"]').forEach(el => marcar(el.closest('label'), F.buscarTodasFechas));
+  } catch (e) {}
+}
+(function(){
+  if (typeof edRenderLista === 'function' && !edRenderLista._conFiltros) {
+    const o = edRenderLista;
+    edRenderLista = function(){ const r = o.apply(this, arguments); _edMarcarFiltrosActivos(); return r; };
+    edRenderLista._conFiltros = true;
+  }
+  if (typeof renderEnviosDentalabPanel === 'function' && !renderEnviosDentalabPanel._conFiltros) {
+    const o2 = renderEnviosDentalabPanel;
+    renderEnviosDentalabPanel = function(){ const r = o2.apply(this, arguments); _edMarcarFiltrosActivos(); return r; };
+    window.renderEnviosDentalabPanel = renderEnviosDentalabPanel;
+    renderEnviosDentalabPanel._conFiltros = true;
+  }
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'ed-search') _edMarcarFiltrosActivos(); }, true);
+})();
 </script>
 </body>
 </html>
