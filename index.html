@@ -20047,7 +20047,7 @@ function _edRenderDesktopPanel(container, rol, hoy) {
         </select>
         ${(typeof _edEsAlexSamandjian === 'function' && _edEsAlexSamandjian()) ? `
         <button onclick="_edFiltros.soloPendienteVerificar=!_edFiltros.soloPendienteVerificar;edRenderLista()"
-          style="padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:700;border:1px solid ${_edFiltros.soloPendienteVerificar?'#f59e0b':'var(--border2)'};background:${_edFiltros.soloPendienteVerificar?'rgba(245,158,11,.15)':'var(--surface2)'};color:${_edFiltros.soloPendienteVerificar?'#f59e0b':'var(--text)'};">
+          style="padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;border:1px solid var(--border2);background:var(--surface2);color:var(--text);">
           ${_edFiltros.soloPendienteVerificar?'☑':'☐'} Solo pendientes de verificar
         </button>` : ''}
         ${rol !== 'repartidor' ? `
@@ -27056,6 +27056,11 @@ function _edMarcarFiltrosActivos(){
     document.querySelectorAll('#ed-search').forEach(el => marcar(el, (F.busqueda || '').trim()));
     document.querySelectorAll('button[onclick*="soloPendienteVerificar=!"]').forEach(el => marcar(el, F.soloPendienteVerificar));
     document.querySelectorAll('input[onchange*="buscarTodasFechas"]').forEach(el => marcar(el.closest('label'), F.buscarTodasFechas));
+    // Fecha: titila "Hoy" si está en el día de hoy, o "Todos" si no hay fecha elegida
+    const d = new Date(), hoyLocal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hoyUTC = d.toISOString().slice(0, 10);
+    const btns = [...document.querySelectorAll('#panel-envios-dentalab button, #ed-cat-root button')];
+    btns.filter(b => (b.getAttribute('onclick') || '').includes("_edFiltros.fecha=new Date().toISOString().slice(0,10)") && b.textContent.trim() === 'Hoy').forEach(b => marcar(b, F.fecha && (F.fecha === hoyLocal || F.fecha === hoyUTC)));
+    btns.filter(b => (b.getAttribute('onclick') || '').includes("_edFiltros.fecha=''") && /Todos/.test(b.textContent)).forEach(b => marcar(b, !F.fecha));
   } catch (e) {}
 }
 (function(){
