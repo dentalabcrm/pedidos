@@ -661,6 +661,7 @@
   .ci-medio-pago{font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:20px;white-space:nowrap;font-family:'DM Sans',sans-serif;}
   .ci-medio-pago.medio-contado{background:#0ea96814;color:var(--green);}
   .ci-medio-pago.medio-tarjeta{background:#0284c714;color:var(--blue);}
+  .ci-medio-pago.medio-lista{background:#7c3aed14;color:#7c3aed;}
   .ci-medio-pago-detalle{font-size:11px;font-weight:600;color:var(--text2);margin-top:2px;}
   .ci-top{display:flex;align-items:center;gap:10px;flex:1;min-width:0;}
   .ci-bottom{display:flex;align-items:center;gap:10px;flex-shrink:0;}
@@ -1990,7 +1991,9 @@ function _presuOpcDesdePantalla(desdePantalla){
   const aplica = !!desdePantalla && typeof esAdminCatalogo === 'function' && esAdminCatalogo()
     && typeof _pedidoFullModo !== 'undefined' && _pedidoFullModo === 'presupuesto';
   _presuOpc = aplica
-    ? { total: !!_pedidoFullMostrarTotal, formaPago: !!_pedidoFullMostrarFormaPago, dosListas: !!_pedidoFullDosListas }
+    ? { total: !!_pedidoFullMostrarTotal,
+        formaPago: _adminVistaPrecio !== 'normal' ? !!_pedidoFullMostrarTipoLista : !!_pedidoFullMostrarFormaPago, // en Reventa/Mayorista: "Precio Reventa/Mayorista"
+        dosListas: _adminVistaPrecio === 'normal' && !!_pedidoFullDosListas }
     : { total: true, formaPago: true, dosListas: false };
 }
 // Envío del pedido (el que vino del PDF / "Al carrito") para el presupuesto
@@ -2011,6 +2014,7 @@ function _presuDescGlobal(sub){
 
 // Texto de la columna "Lista" — igual criterio que usa el CRM (contado vs tarjeta).
 function _presuListaLabel(){
+  if (typeof _adminVistaPrecio !== 'undefined' && _adminVistaPrecio !== 'normal' && esAdminCatalogo()) return 'Precio<br>' + _tipoListaNombre();
   return listaActiva === 'p1'
     ? 'Precio c/dto.<br>Efectivo, transferencia<br>o Mercado Pago'
     : 'Tarjeta<br>1 pago';
@@ -2302,7 +2306,7 @@ window.descargarPresupuestoPDF = async () => {
 
     y += 24;
 
-    const listaLabelPdf = listaActiva === 'p1'
+    const listaLabelPdf = (_adminVistaPrecio !== 'normal' && esAdminCatalogo()) ? 'Precio\n' + _tipoListaNombre() : listaActiva === 'p1'
       ? 'Precio c/dto.\nEfectivo, transferencia\no Mercado Pago'
       : 'Tarjeta\n1 pago';
     const O = _presuOpc;
@@ -6399,6 +6403,9 @@ function renderCarrito(){
 let _pedidoFullModo = 'pedido';
 let _pedidoFullMostrarTotal = true;
 let _pedidoFullMostrarFormaPago = true;
+// Lista Reventa / Mayorista: aclarar "Precio Reventa" o "Precio Mayorista" en cada producto (se puede ocultar)
+let _pedidoFullMostrarTipoLista = true;
+function _tipoListaNombre(){ return _adminVistaPrecio === 'reventa' ? 'Reventa' : _adminVistaPrecio === 'mayorista' ? 'Mayorista' : ''; }
 let _pedidoFullAmplio = (function(){ try { return localStorage.getItem('pedidoFullAmplio') === '1'; } catch(e) { return false; } })(); // pantalla completa real: la ventana ocupa toda la pantalla y los productos van en columnas
 // Cliente y CUIT/DNI del presupuesto (se completan en la pantalla completa → Presupuesto, solo admin)
 let _presuClienteNombre = '';
@@ -6641,9 +6648,14 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
           ? `<span class="ci-medio-pago medio-contado">✓ Precios ya con 10% off</span>`
           : `<span class="ci-medio-pago medio-tarjeta">💳 Tarjeta — 1 pago</span>`)
       : '';
-    const medioPagoDetalle = (listaActiva && _adminVistaPrecio === 'normal' && _mostrarFormaPagoFila)
+    let medioPagoDetalle = (listaActiva && _adminVistaPrecio === 'normal' && _mostrarFormaPagoFila)
       ? `<div class="ci-medio-pago-detalle">${listaActiva === 'p1' ? 'Efectivo, débito o transferencia' : 'Tarjeta de crédito en 1 pago'} — precio final, IVA incluido</div>`
       : '';
+    let medioPagoBadge2 = medioPagoBadge;
+    if (_adminVistaPrecio !== 'normal' && _pedidoFullMostrarTipoLista && esAdminCatalogo()) {
+      medioPagoBadge2 = `<span class="ci-medio-pago medio-lista">🏷 Precio ${_tipoListaNombre()}</span>`;
+      medioPagoDetalle = `<div class="ci-medio-pago-detalle">Lista ${_tipoListaNombre()}</div>`;
+    }
     return `
       <div style="display:flex;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--border);">
         ${flechasOrden}
@@ -6652,7 +6664,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
           <div style="font-size:14.5px;font-weight:700;color:var(--text);line-height:1.3;">${escHtml(it.n)}</div>
           <div class="ci-sku" style="margin-top:2px;color:var(--text);">SKU: ${escHtml(it.s)}</div>
           <div style="font-size:12px;color:var(--text);margin-top:2px;">${_dual ? `${_pfCantHTML(sku, qty)}Contado ${fmtMoney(it.p1)} c/u · Tarjeta ${fmtMoney(it.p2)} c/u` : `${_pfCantHTML(sku, qty)}× ${fmtMoney(precio)} c/u${_htmlBadgeDescItem(sku)}`}</div>
-          <div style="margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${stockHtml}${it.of ? '<span style="font-size:10.5px;font-weight:800;color:#fff;background:#dc2626;border-radius:5px;padding:2px 7px;letter-spacing:.3px;">🏷️ OFERTA</span>' : ''}${it.st && esAdmin ? `<button onclick="toggleOcultarAgotado('${escHtml(sku)}')" title="${_ocultarAgotadoSet.has(sku) ? 'Volver a mostrar \'Agotado\' a este producto' : 'Ocultarle \'Agotado\' a este producto (acá, en el carrito y en el PDF)'}" style="background:none;border:none;font-size:13px;cursor:pointer;padding:0 2px;line-height:1;${_ocultarAgotadoSet.has(sku) ? 'opacity:.5;' : ''}">🙈</button>` : ''}${medioPagoBadge}</div>
+          <div style="margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${stockHtml}${it.of ? '<span style="font-size:10.5px;font-weight:800;color:#fff;background:#dc2626;border-radius:5px;padding:2px 7px;letter-spacing:.3px;">🏷️ OFERTA</span>' : ''}${it.st && esAdmin ? `<button onclick="toggleOcultarAgotado('${escHtml(sku)}')" title="${_ocultarAgotadoSet.has(sku) ? 'Volver a mostrar \'Agotado\' a este producto' : 'Ocultarle \'Agotado\' a este producto (acá, en el carrito y en el PDF)'}" style="background:none;border:none;font-size:13px;cursor:pointer;padding:0 2px;line-height:1;${_ocultarAgotadoSet.has(sku) ? 'opacity:.5;' : ''}">🙈</button>` : ''}${medioPagoBadge2}</div>
           ${medioPagoDetalle}
         </div>
         <div class="${esAdmin ? 'ci-precio-col-hover' : ''}" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
@@ -6707,15 +6719,23 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
           ">✕</button>
         </div>
       </div>
+      ${(!_esPresu && esAdmin && _adminVistaPrecio !== 'normal') ? `<div style="display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:7px 16px 0;">
+        <label title="Mostrar 'Precio ${_tipoListaNombre()}' en cada producto" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="pedido-presu-tipo-lista" ${_pedidoFullMostrarTipoLista ? 'checked' : ''} onchange="_pedidoToggleTipoLista(this.checked)" style="width:14px;height:14px;cursor:pointer;">
+          Precio ${_tipoListaNombre()}
+        </label></div>` : ''}
       ${_esPresu ? `<div style="display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:7px 16px 0;">
         <label title="Mostrar el total" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;">
           <input type="checkbox" id="pedido-presu-mostrar-total" ${_pedidoFullMostrarTotal ? 'checked' : ''} onchange="_pedidoToggleMostrarTotal(this.checked)" style="width:14px;height:14px;cursor:pointer;">
           Total
         </label>
-        <label title="Mostrar forma de pago" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;">
+        ${_adminVistaPrecio !== 'normal' ? `<label title="Mostrar 'Precio ${_tipoListaNombre()}' en cada producto" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="pedido-presu-tipo-lista" ${_pedidoFullMostrarTipoLista ? 'checked' : ''} onchange="_pedidoToggleTipoLista(this.checked)" style="width:14px;height:14px;cursor:pointer;">
+          Precio ${_tipoListaNombre()}
+        </label>` : `<label title="Mostrar forma de pago" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;">
           <input type="checkbox" id="pedido-presu-mostrar-forma-pago" ${_pedidoFullMostrarFormaPago ? 'checked' : ''} onchange="_pedidoToggleMostrarFormaPago(this.checked)" style="width:14px;height:14px;cursor:pointer;">
           Forma de pago
-        </label>
+        </label>`}
         ${(esAdmin && _adminVistaPrecio === 'normal') ? `<label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;" title="Mostrar Lista 1 y Lista 2: en cada producto el precio de Lista 1 (Contado) y de Lista 2 (Tarjeta), y los dos totales">
           <input type="checkbox" id="pedido-presu-dos-listas" ${_pedidoFullDosListas ? 'checked' : ''} onchange="_pedidoToggleDosListas(this.checked)" style="width:14px;height:14px;cursor:pointer;">
           Lista 1 y 2
@@ -6837,6 +6857,12 @@ function _totalPorLista(clave){
 window._pedidoToggleDosListas = (mostrar) => {
   _pedidoFullDosListas = !!mostrar;
   abrirVistaCompletaPedido(true);
+};
+window._pedidoToggleTipoLista = (mostrar) => {
+  _pedidoFullMostrarTipoLista = mostrar;
+  const c = document.getElementById('pedido-full-body'), sc = c ? c.scrollTop : 0;
+  abrirVistaCompletaPedido(true);
+  const c2 = document.getElementById('pedido-full-body'); if (c2) c2.scrollTop = sc;
 };
 window._pedidoToggleMostrarFormaPago = (mostrar) => {
   _pedidoFullMostrarFormaPago = mostrar;
@@ -7132,7 +7158,8 @@ window.descargarPedidoPDFConFotos = async () => {
     const _dual = _esPresu && esAdminCatalogo() && _adminVistaPrecio === 'normal' && _pedidoFullDosListas;
     const _colContadoX = pageW - margin - 33; // borde derecho de la columna Contado (la Tarjeta va pegada al margen)
     const mostrarMedioPago = _adminVistaPrecio === 'normal' && (!_esPresu || _pedidoFullMostrarFormaPago) && !_dual;
-    const filaAlto = mostrarMedioPago ? 39 : 31;
+    const mostrarTipoLista = esAdminCatalogo() && _adminVistaPrecio !== 'normal' && _pedidoFullMostrarTipoLista;
+    const filaAlto = (mostrarMedioPago || mostrarTipoLista) ? 39 : 31;
     const _envioMontoPDF = (esAdminCatalogo() && !_esPresu && _pedidoEnvioAdmin.activo) ? (parseFloat(_pedidoEnvioAdmin.costo) || 0) : 0;
     let y = margin;
 
@@ -7268,6 +7295,12 @@ window.descargarPedidoPDFConFotos = async () => {
         doc.text('OFERTA', etX + etW / 2, etY + 3.3, { align: 'center' });
       }
 
+      if (mostrarTipoLista) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(124, 58, 237);
+        doc.text('Precio ' + _tipoListaNombre(), textX, y + offsetY + 13.5);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(130, 140, 160);
+        doc.text('Lista ' + _tipoListaNombre(), textX, y + offsetY + 17.5);
+      }
       if (mostrarMedioPago) {
         if (listaActiva === 'p1') {
           doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(14, 169, 104);
