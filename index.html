@@ -27123,6 +27123,9 @@ function _edMarcarFiltrosActivos(){
   .inv-tabla th{ text-align:left; background:var(--panel2); padding:7px 9px; font-size:11.5px; color:var(--text2); }
   .inv-tabla td{ padding:6px 9px; border-top:1px solid var(--border); vertical-align:top; }
   .inv-tabla-sec td{ vertical-align:middle; }
+  .inv-qq{ position:absolute; left:6px; right:6px; bottom:6px; background:#0c447c; border-radius:10px; padding:6px; box-shadow:0 8px 20px rgba(0,0,0,.25); z-index:2; }
+  .inv-qq small{ display:block; color:#cfe6ff; font-size:10.5px; font-weight:700; margin-bottom:4px; line-height:1.2; }
+  .inv-qq input{ width:100%; height:40px; font-size:22px; font-weight:800; text-align:center; border:none; border-radius:8px; font-family:inherit; }
   .inv-tabla td.num, .inv-tabla th.num{ text-align:right; white-space:nowrap; }
   .inv-kpis{ display:flex; flex-wrap:wrap; gap:10px; }
   .inv-kpi{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px 14px; min-width:130px; }
@@ -27263,7 +27266,7 @@ function _edMarcarFiltrosActivos(){
   }
   function tarjeta(it){
     const ds = delSector(it.s), tot = ds.reduce((a, c) => a + (Number(c.cant) || 0), 0), otros = enOtros(it.s);
-    return `<div class="inv-card${ds.length ? ' contado' : ''}" onclick="_inv.ficha('${esc(it.s)}')">
+    return `<div class="inv-card${ds.length ? ' contado' : ''}" data-sku="${esc(it.s)}" onclick="_inv.ficha('${esc(it.s)}')" onmouseenter="_inv.hover(this.dataset.sku)" onmouseleave="_inv.hover(null)">
       ${ds.length ? `<span class="b">✓ ${tot}</span>` : ''}
       ${it.img ? `<img src="${foto(it)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<div class="inv-sinfoto">🦷</div>`}
       <span class="s">${esc(it.s)}</span><span class="n">${esc(it.n)}</span>
@@ -27281,7 +27284,7 @@ function _edMarcarFiltrosActivos(){
           <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
           <td style="white-space:nowrap;">${esc(c.venc || '')}</td>
           <td>${esc(c.obs || '')}</td>
-          <td style="white-space:nowrap;color:var(--text3);">${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? `<br><b style="color:#059669">sumado ${c.sumas.map(x => '+' + esc(x.cant) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ')}</b>` : ''}</td>
+          <td style="white-space:nowrap;color:var(--text3);">${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? `<br><b style="color:#059669">ajustes ${c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + esc(x.cant)) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ')}</b>` : ''}</td>
           <td class="num" style="font-size:16px;font-weight:800;">${esc(c.cant)}</td>
           <td style="white-space:nowrap;text-align:right;"><button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button> <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></td>
         </tr>`;
@@ -27290,7 +27293,7 @@ function _edMarcarFiltrosActivos(){
   function filaConteo(c, conFoto){
     const it = catalogoBySku.get(c.sku);
     return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
-      <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? ' · <b style="color:#059669">sumado ' + c.sumas.map(x => '+' + esc(x.cant) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ') + '</b>' : ''}</small></div>
+      <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? ' · <b style="color:#059669">ajustes ' + c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + esc(x.cant)) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ') + '</b>' : ''}</small></div>
       <span class="c">${esc(c.cant)}</span>
       <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
       <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></div>`;
@@ -27309,7 +27312,7 @@ function _edMarcarFiltrosActivos(){
       b.innerHTML = `
         <div id="inv-aviso-quien"></div>
         <div class="inv-buscar">
-          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
+          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad (Shift+Q: cantidad rápida)" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
           <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
         </div>
         <div id="inv-res"></div>`;
@@ -27365,6 +27368,7 @@ function _edMarcarFiltrosActivos(){
           <small>(${previos.map(c => `${esc(c.cant)}${c.venc ? ' · ' + esc(c.venc) : ''}${c.quien ? ' · ' + esc(c.quien) : ''} ${hora(c.ts)}`).join(' + ')})</small>
           <div class="inv-chips" style="margin:8px 0 0;">
             <button type="button" id="inv-modo-sumar" class="on" onclick="_inv.modo('sumar')">➕ Sumar a lo ya contado</button>
+            <button type="button" id="inv-modo-quitar" onclick="_inv.modo('quitar')">➖ Quitar (me equivoqué)</button>
             <button type="button" id="inv-modo-aparte" onclick="_inv.modo('aparte')">Otro lote aparte</button>
           </div></div>
         <input type="hidden" id="inv-f-modo" value="sumar"><input type="hidden" id="inv-f-dest" value="${esc(dest.id)}"><input type="hidden" id="inv-f-prev" value="${Number(dest.cant) || 0}">` : ''}
@@ -27460,11 +27464,17 @@ function _edMarcarFiltrosActivos(){
     let pr;
     const modo = $('inv-f-modo') ? $('inv-f-modo').value : '';
     const destId = $('inv-f-dest') ? $('inv-f-dest').value : '';
-    if (!id && modo === 'sumar' && destId && S.conteos[destId]) {
-      const prev = Number(S.conteos[destId].cant) || 0, suma = Number(cantTxt);
+    if (!id && (modo === 'sumar' || modo === 'quitar') && destId && S.conteos[destId]) {
+      const prev = Number(S.conteos[destId].cant) || 0;
+      let suma = Number(cantTxt);
+      if (modo === 'quitar') {
+        if (suma > prev) { aviso(`Solo hay ${prev} cargado${prev !== 1 ? 's' : ''} en ese renglón: no se puede quitar ${suma}`, 'warn'); $('inv-f-cant').focus(); return; }
+        suma = -suma;
+      }
+      if (!suma) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); return; }
       const sumas = (S.conteos[destId].sumas || []).concat([{ cant: suma, quien: quienAhora(), ts: Date.now() }]);
       db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, venc: obj.venc, obs: obj.obs, sumas, editadoPor: quienAhora(), editado: Date.now() })
-        .then(() => aviso(`✓ ${prev} + ${suma} = ${prev + suma} × ${desc || obj.sku}`)).catch(fallo);
+        .then(() => aviso(`✓ ${prev} ${suma < 0 ? '−' : '+'} ${Math.abs(suma)} = ${prev + suma} × ${desc || obj.sku}`)).catch(fallo);
       S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
       return;
     }
@@ -27775,17 +27785,21 @@ function _edMarcarFiltrosActivos(){
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
     mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); i.focus(); _inv.totSuma(); },
     teclaQ,
+    hover(sku){ S.hover = sku; },
     modo(m){
       const i = $('inv-f-modo'); if (!i) return; i.value = m;
-      $('inv-modo-sumar').classList.toggle('on', m === 'sumar'); $('inv-modo-aparte').classList.toggle('on', m === 'aparte');
-      $('inv-f-lblcant').textContent = m === 'sumar' ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : 'CANTIDAD (renglón aparte)';
-      const t = $('inv-f-tot'); if (t) t.style.display = m === 'sumar' ? '' : 'none';
+      ['sumar', 'quitar', 'aparte'].forEach(x => $('inv-modo-' + x).classList.toggle('on', m === x));
+      $('inv-f-lblcant').textContent = m === 'sumar' ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : m === 'quitar' ? 'CANTIDAD A QUITAR (se resta)' : 'CANTIDAD (renglón aparte)';
+      const t = $('inv-f-tot'); if (t) t.style.display = m === 'aparte' ? 'none' : '';
+      _inv.totSuma();
       const c = $('inv-f-cant'); if (c) c.focus();
     },
     totSuma(){
       const t = $('inv-f-tot'), p = $('inv-f-prev'); if (!t || !p) return;
       const prev = Number(p.value) || 0, n = Number($('inv-f-cant').value) || 0;
-      t.firstChild.textContent = n ? `Total: ${prev} + ${n} = ${prev + n}` : `Total: ${prev}`;
+      const quitar = $('inv-f-modo') && $('inv-f-modo').value === 'quitar';
+      t.firstChild.textContent = !n ? `Total: ${prev}` : quitar ? `Total: ${prev} − ${n} = ${prev - n}${n > prev ? ' ⚠ no puede quedar negativo' : ''}` : `Total: ${prev} + ${n} = ${prev + n}`;
+      t.style.color = quitar ? '#b91c1c' : '#065f46';
     },
     // Google frena las miniaturas de Drive cuando se piden muchas juntas: se reintenta varias
     // veces con espera creciente (igual que en el catálogo) antes de mostrar el dientito.
@@ -27817,6 +27831,57 @@ function _edMarcarFiltrosActivos(){
   window._invCerrar = function(){ cerrarFicha(); cerrarSectores(); $('inv-root').classList.remove('abierto'); document.documentElement.style.overflow = ''; };
   // Esc cierra la ficha
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('inv-sec-bd') && !document.getElementById('inv-ficha-bd')) { e.preventDefault(); e.stopPropagation(); cerrarSectores(); return; } if (e.key === 'Escape' && document.getElementById('inv-ficha-bd')) { e.preventDefault(); e.stopPropagation(); cerrarFicha(); } }, true);
+  // Shift + Q (como en el catálogo): cantidad rápida sin abrir la ficha, ideal para productos sin
+  // vencimiento. Toma el producto con el mouse encima, o el marcado con las flechas, o el primero
+  // de la búsqueda. Escribís el número y Enter: se guarda (si ya estaba contado en el sector, se
+  // SUMA a lo que había). Esc cancela.
+  function cantidadRapida(){
+    const cards = [...document.querySelectorAll('#inv-res .inv-card')];
+    let card = (S.hover && cards.find(c => c.dataset.sku === S.hover)) || (S.sel >= 0 && cards[S.sel]) || cards[0];
+    if (!card) { aviso('⚠ No hay ningún producto para aplicar Shift+Q', 'warn'); return; }
+    document.querySelectorAll('.inv-qq').forEach(x => x.remove());
+    cards.forEach(c => c.classList.toggle('kb', c === card)); S.sel = cards.indexOf(card);
+    const sku = card.dataset.sku, prev = delSector(sku).reduce((a, c) => a + (Number(c.cant) || 0), 0);
+    const box = document.createElement('div'); box.className = 'inv-qq';
+    box.innerHTML = `<small>${prev ? `Ya contado: ${prev} · se suma` : 'Cantidad'} · Enter guarda · Esc cancela</small><input type="number" inputmode="numeric" min="0" placeholder="0">`;
+    box.addEventListener('click', ev => ev.stopPropagation());
+    const inp = box.querySelector('input');
+    inp.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); box.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } return; }
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault(); ev.stopPropagation();
+      const n = Number(inp.value);
+      if (String(inp.value).trim() === '' || isNaN(n) || n <= 0) { aviso('Poné la cantidad', 'warn'); return; }
+      guardarRapido(sku, n);
+    });
+    inp.addEventListener('blur', () => setTimeout(() => { if (box.isConnected && document.activeElement !== inp) box.remove(); }, 150));
+    card.appendChild(box); card.scrollIntoView({ block: 'nearest' });
+    inp.focus();
+  }
+  function guardarRapido(sku, n){
+    const it = catalogoBySku.get(sku), desc = it ? it.n : sku;
+    const dest = delSector(sku).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+    if (dest) {
+      const prev = Number(dest.cant) || 0;
+      const sumas = (dest.sumas || []).concat([{ cant: n, quien: quienAhora(), ts: Date.now() }]);
+      db.ref(`${RAIZ}/${S.inv}/conteos/${dest.id}`).update({ cant: prev + n, sumas, editadoPor: quienAhora(), editado: Date.now() })
+        .then(() => aviso(`✓ ${prev} + ${n} = ${prev + n} × ${desc}`)).catch(fallo);
+    } else {
+      db.ref(`${RAIZ}/${S.inv}/conteos`).push({ sku, desc, cant: n, venc: '', obs: '', manual: false, sector: S.sector, quien: quienAhora(), ts: Date.now() })
+        .then(() => aviso(`✓ ${n} × ${desc}`)).catch(fallo);
+    }
+    S.q = ''; const q = $('inv-q'); if (q) { q.value = ''; } pintar(); if (q) q.focus();
+  }
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'KeyQ' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$('inv-root').classList.contains('abierto') || S.tab !== 'contar' || document.getElementById('inv-ficha-bd') || document.getElementById('inv-sec-bd')) return;
+    const el = document.activeElement, tag = (el && el.tagName) || '';
+    if (el && el.id !== 'inv-q' && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (S.q !== ($('inv-q') || {}).value) { S.q = $('inv-q').value; clearTimeout(S._tq); pintarResultados(); }
+    cantidadRapida();
+  }, true);
+
   // Retroceso (sin estar escribiendo en un campo): va directo al buscador de Inventario, como en el CRM.
   // En captura, para ganarle al atajo del catálogo que manda el foco al buscador principal (que queda tapado).
   document.addEventListener('keydown', e => {
