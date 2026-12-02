@@ -27403,41 +27403,177 @@ function _edMarcarFiltrosActivos(){
   function pintar(){ if (!$('inv-root').classList.contains('abierto')) return; pintarHead(); if (S.tab === 'resumen') pintarResumen(); else pintarContar(); }
 
   // ── Excel ──
-  function cargarXLSX(){
-    if (window.XLSX) return Promise.resolve();
-    return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar el generador de Excel')); document.head.appendChild(s); });
+  // Se arma igual a la planilla del año pasado (mismos estilos, colores, tablas, anchos, fila
+  // congelada, fórmula de Descripción que busca en la hoja SKU y lista de Vencimiento), sin
+  // librerías de afuera: el .xlsx se escribe a mano (XML + zip).
+  const XL_STYLES = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-m\"/><numFmt numFmtId=\"165\" formatCode=\"yyyy-mm\"/><\/numFmts><fonts count=\"8\"><font><sz val=\"10.0\"/><color rgb=\"FF000000\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font><sz val=\"13.0\"/><color theme=\"1\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font><color theme=\"1\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font><b/><sz val=\"8.0\"/><color rgb=\"FF999999\"/><name val=\"Montserrat\"/><\/font><font><b/><sz val=\"11.0\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/><\/font><font><sz val=\"11.0\"/><color theme=\"1\"/><name val=\"Calibri\"/><\/font><font><sz val=\"12.0\"/><color theme=\"1\"/><name val=\"Arial\"/><scheme val=\"minor\"/><\/font><font/><\/fonts><fills count=\"4\"><fill><patternFill patternType=\"none\"/><\/fill><fill><patternFill patternType=\"lightGray\"/><\/fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFFFF\"/><bgColor rgb=\"FFFFFFFF\"/><\/patternFill><\/fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF5F9EA0\"/><bgColor rgb=\"FF5F9EA0\"/><\/patternFill><\/fill><\/fills><borders count=\"5\"><border/><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><border><left style=\"thin\"><color rgb=\"FF000000\"/><\/left><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><border><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><border><right style=\"thin\"><color rgb=\"FF000000\"/><\/right><top style=\"thin\"><color rgb=\"FF000000\"/><\/top><bottom style=\"thin\"><color rgb=\"FF000000\"/><\/bottom><\/border><\/borders><cellStyleXfs count=\"1\"><xf borderId=\"0\" fillId=\"0\" fontId=\"0\" numFmtId=\"0\" applyAlignment=\"1\" applyFont=\"1\"/><\/cellStyleXfs><cellXfs count=\"39\"><xf borderId=\"0\" fillId=\"0\" fontId=\"0\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"1\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"1\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"1\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"1\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"4\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"right\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"49\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"1\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"49\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"49\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"1\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"2\" fontId=\"3\" numFmtId=\"1\" xfId=\"0\" applyAlignment=\"1\" applyFill=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"center\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"3\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"center\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"3\" fontId=\"4\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFill=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"3\" fontId=\"4\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyFont=\"1\"/><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"164\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"165\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\" applyNumberFormat=\"1\"><alignment horizontal=\"left\" readingOrder=\"0\" shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"5\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment shrinkToFit=\"0\" vertical=\"bottom\" wrapText=\"0\"/><\/xf><xf borderId=\"0\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment readingOrder=\"0\"/><\/xf><xf borderId=\"1\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyBorder=\"1\" applyFont=\"1\"><alignment horizontal=\"center\" readingOrder=\"0\" vertical=\"center\"/><\/xf><xf borderId=\"2\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyBorder=\"1\" applyFont=\"1\"><alignment horizontal=\"center\" readingOrder=\"0\" vertical=\"center\"/><\/xf><xf borderId=\"3\" fillId=\"0\" fontId=\"7\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><xf borderId=\"4\" fillId=\"0\" fontId=\"7\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><xf borderId=\"0\" fillId=\"0\" fontId=\"6\" numFmtId=\"0\" xfId=\"0\" applyAlignment=\"1\" applyFont=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/><\/xf><xf borderId=\"1\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><xf borderId=\"2\" fillId=\"0\" fontId=\"2\" numFmtId=\"0\" xfId=\"0\" applyBorder=\"1\" applyFont=\"1\"/><\/cellXfs><cellStyles count=\"1\"><cellStyle xfId=\"0\" name=\"Normal\" builtinId=\"0\"/><\/cellStyles><dxfs count=\"6\"><dxf><font/><fill><patternFill patternType=\"none\"/><\/fill><border/><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF356854\"/><bgColor rgb=\"FF356854\"/><\/patternFill><\/fill><border/><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFFFFF\"/><bgColor rgb=\"FFFFFFFF\"/><\/patternFill><\/fill><border/><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF6F8F9\"/><bgColor rgb=\"FFF6F8F9\"/><\/patternFill><\/fill><border/><\/dxf><dxf><border><left style=\"thin\"><color rgb=\"FF356854\"/><\/left><right style=\"thin\"><color rgb=\"FF356854\"/><\/right><top style=\"thin\"><color rgb=\"FF356854\"/><\/top><bottom style=\"thin\"><color rgb=\"FF356854\"/><\/bottom><\/border><\/dxf><dxf><font/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF535FC1\"/><bgColor rgb=\"FF535FC1\"/><\/patternFill><\/fill><border/><\/dxf><\/dxfs><tableStyles count=\"2\"><tableStyle count=\"4\" pivot=\"0\" name=\"Registro de productos-style\"><tableStyleElement dxfId=\"1\" type=\"headerRow\"/><tableStyleElement dxfId=\"2\" type=\"firstRowStripe\"/><tableStyleElement dxfId=\"3\" type=\"secondRowStripe\"/><tableStyleElement dxfId=\"4\" size=\"0\" type=\"wholeTable\"/><\/tableStyle><tableStyle count=\"4\" pivot=\"0\" name=\"Registro de productos-style 2\"><tableStyleElement dxfId=\"5\" type=\"headerRow\"/><tableStyleElement dxfId=\"2\" type=\"firstRowStripe\"/><tableStyleElement dxfId=\"3\" type=\"secondRowStripe\"/><tableStyleElement dxfId=\"4\" size=\"0\" type=\"wholeTable\"/><\/tableStyle><\/tableStyles><\/styleSheet>";
+  const XL_THEME = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" name=\"Sheets\"><a:themeElements><a:clrScheme name=\"Sheets\"><a:dk1><a:srgbClr val=\"000000\"/><\/a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/><\/a:lt1><a:dk2><a:srgbClr val=\"000000\"/><\/a:dk2><a:lt2><a:srgbClr val=\"FFFFFF\"/><\/a:lt2><a:accent1><a:srgbClr val=\"4285F4\"/><\/a:accent1><a:accent2><a:srgbClr val=\"EA4335\"/><\/a:accent2><a:accent3><a:srgbClr val=\"FBBC04\"/><\/a:accent3><a:accent4><a:srgbClr val=\"34A853\"/><\/a:accent4><a:accent5><a:srgbClr val=\"FF6D01\"/><\/a:accent5><a:accent6><a:srgbClr val=\"46BDC6\"/><\/a:accent6><a:hlink><a:srgbClr val=\"1155CC\"/><\/a:hlink><a:folHlink><a:srgbClr val=\"1155CC\"/><\/a:folHlink><\/a:clrScheme><a:fontScheme name=\"Sheets\"><a:majorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"Arial\"/><a:cs typeface=\"Arial\"/><\/a:majorFont><a:minorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"Arial\"/><a:cs typeface=\"Arial\"/><\/a:minorFont><\/a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"110000\"/><a:satMod val=\"105000\"/><a:tint val=\"67000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"103000\"/><a:tint val=\"73000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"109000\"/><a:tint val=\"81000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:satMod val=\"103000\"/><a:lumMod val=\"102000\"/><a:tint val=\"94000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:satMod val=\"110000\"/><a:lumMod val=\"100000\"/><a:shade val=\"100000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"99000\"/><a:satMod val=\"120000\"/><a:shade val=\"78000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><\/a:fillStyleLst><a:lnStyleLst><a:ln w=\"6350\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><a:ln w=\"12700\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><a:ln w=\"19050\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/><\/a:ln><\/a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/><\/a:effectStyle><a:effectStyle><a:effectLst/><\/a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"57150\" dist=\"19050\" dir=\"5400000\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"000000\"><a:alpha val=\"63000\"/><\/a:srgbClr><\/a:outerShdw><\/a:effectLst><\/a:effectStyle><\/a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/><\/a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"><a:tint val=\"95000\"/><a:satMod val=\"170000\"/><\/a:schemeClr><\/a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"93000\"/><a:satMod val=\"150000\"/><a:shade val=\"98000\"/><a:lumMod val=\"102000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:tint val=\"98000\"/><a:satMod val=\"130000\"/><a:shade val=\"90000\"/><a:lumMod val=\"103000\"/><\/a:schemeClr><\/a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"63000\"/><a:satMod val=\"120000\"/><\/a:schemeClr><\/a:gs><\/a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/><\/a:gradFill><\/a:bgFillStyleLst><\/a:fmtScheme><\/a:themeElements><\/a:theme>";
+  const VENC_LISTA = 'Vencimiento 2027 en adelante,Vencimiento Julio a Diciembre,Vencimiento Abril a Junio,Vencimiento antes de Marzo,No corresponde';
+  const xe = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  // SKU como número cuando es solo dígitos (como en la planilla original); así la fórmula BUSCARV encuentra igual
+  const skuVal = s => /^[1-9]\d{0,14}$/.test(String(s)) ? Number(s) : String(s);
+  const cel = (ref, st, v) => {
+    if (v === null || v === undefined || v === '') return `<c r="${ref}" s="${st}"/>`;
+    if (typeof v === 'number') return `<c r="${ref}" s="${st}"><v>${v}</v></c>`;
+    return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+  };
+  const col = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+
+  // Hoja de un sector = "Registro de productos" del año pasado
+  function hojaSector(sec, R, tDatos, tReg){
+    const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ');
+    const fin = Math.max(R.length + 6 + 100, 300); // filas libres con la fórmula, como en el original
+    let x = '';
+    x += `<row r="1" ht="22.5" customHeight="1">${cel('A1', 1, 'Datos')}${cel('B1', 2, 'Nombres')}${cel('C1', 3)}${cel('D1', 3)}${cel('E1', 3)}</row>`;
+    x += `<row r="2" ht="22.5" customHeight="1">${cel('A2', 1, 'Sector')}${cel('B2', 4, sec)}${cel('C2', 3)}${cel('D2', 3)}${cel('E2', 3)}</row>`;
+    x += `<row r="3" ht="22.5" customHeight="1">${cel('A3', 4, 'Encargado')}${cel('B3', 4, quien)}${cel('C3', 3)}${cel('D3', 3)}${cel('E3', 3)}</row>`;
+    x += `<row r="4">${['A', 'B', 'C', 'D', 'E'].map(c => cel(c + '4', 3)).join('')}</row><row r="5">${['A', 'B', 'C', 'D', 'E'].map(c => cel(c + '5', 3)).join('')}</row>`;
+    x += `<row r="6" ht="22.5" customHeight="1">${cel('A6', 5, 'SKU de artículo')}${cel('B6', 5, 'Descripción')}${cel('C6', 5, 'Stock')}${cel('D6', 5, 'Vencimiento')}${cel('E6', 5, 'Observaciones')}${cel('F6', 6, 'Columna 1')}</row>`;
+    for (let r = 7; r <= fin; r++) {
+      const c = R[r - 7];
+      const f = `IF(ISBLANK(A${r}),&quot;&quot;,VLOOKUP(A${r},SKU!$A$1:$Z$1000705,2,FALSE))`;
+      const desc = c ? (c.desc || (catalogoBySku.get(c.sku) || {}).n || '') : '';
+      x += `<row r="${r}" ht="22.5" customHeight="1">`
+        + (c ? cel('A' + r, 7, skuVal(c.sku)) : cel('A' + r, 7))
+        + `<c r="B${r}" s="8" t="str"><f>${f}</f><v>${xe(desc)}</v></c>`
+        + (c ? cel('C' + r, 12, Number(c.cant) || 0) : cel('C' + r, 12))
+        + cel('D' + r, 13, c ? (c.venc || 'No corresponde') : '')
+        + cel('E' + r, 16, c ? (c.obs || '') : '')
+        + cel('F' + r, 15) + '</row>';
+    }
+    const ws = HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><dimension ref="A1:F${fin}"/>`
+      + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/><selection activeCell="A7" sqref="A7" pane="bottomLeft"/></sheetView></sheetViews>`
+      + `<sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/>`
+      + `<cols><col customWidth="1" min="1" max="1" width="17.63"/><col customWidth="1" min="2" max="2" width="52"/><col customWidth="1" min="3" max="3" width="15.13"/><col customWidth="1" min="4" max="4" width="25.13"/><col customWidth="1" min="5" max="5" width="20.13"/><col customWidth="1" min="6" max="6" width="13.5"/></cols>`
+      + `<sheetData>${x}</sheetData>`
+      + `<dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="D7:D${fin}"><formula1>&quot;${VENC_LISTA}&quot;</formula1></dataValidation></dataValidations>`
+      + `<tableParts count="2"><tablePart r:id="rId1"/><tablePart r:id="rId2"/></tableParts></worksheet>`;
+    const t1 = HEAD + `<table ${NS.split(' ')[0]} id="${tDatos}" name="Datos${tDatos > 1 ? '_' + tDatos : ''}" displayName="Datos${tDatos > 1 ? '_' + tDatos : ''}" ref="A1:B3"><tableColumns count="2"><tableColumn id="1" name="Datos"/><tableColumn id="2" name="Nombres"/></tableColumns><tableStyleInfo name="Registro de productos-style" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
+    const t2 = HEAD + `<table ${NS.split(' ')[0]} id="${tReg}" name="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" displayName="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" ref="A6:F${fin}"><tableColumns count="6"><tableColumn id="1" name="SKU de artículo"/><tableColumn id="2" name="Descripción"/><tableColumn id="3" name="Stock"/><tableColumn id="4" name="Vencimiento"/><tableColumn id="5" name="Observaciones"/><tableColumn id="6" name="Columna 1"/></tableColumns><tableStyleInfo name="Registro de productos-style 2" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
+    return { ws, tablas: [t1, t2] };
   }
-  async function exportar(){
-    try { await cargarXLSX(); } catch (e) { aviso('⚠ ' + e.message, 'error'); return; }
-    const C = conteosArr(), wb = XLSX.utils.book_new();
-    const nomHoja = s => String(s || 'Sin sector').replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31) || 'Sector';
-    const usados = new Set();
-    sectores().concat([...new Set(C.map(c => c.sector))]).filter((v, i, a) => v && a.indexOf(v) === i).forEach(sec => {
-      const R = C.filter(c => c.sector === sec).sort((a, b) => (a.ts || 0) - (b.ts || 0));
-      const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ');
-      const aoa = [['Datos', 'Nombres'], ['Sector', sec], ['Encargado', quien], [], [], ['SKU de artículo', 'Descripción', 'Stock', 'Vencimiento', 'Observaciones']];
-      R.forEach(c => aoa.push([c.sku, c.desc || (catalogoBySku.get(c.sku) || {}).n || '', Number(c.cant) || 0, c.venc || 'No corresponde', c.obs || '']));
-      let n = nomHoja(sec), k = 2; while (usados.has(n)) n = nomHoja(sec).slice(0, 28) + ' ' + (k++); usados.add(n);
-      const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 16 }, { wch: 60 }, { wch: 9 }, { wch: 16 }, { wch: 30 }];
-      XLSX.utils.book_append_sheet(wb, ws, n);
+  // Hoja SKU = lista de SKU y Nombre (la usa la fórmula de Descripción)
+  function hojaSKU(lista){
+    let x = `<row r="1">${cel('A1', 23, 'SKU')}${cel('B1', 24, 'Nombre')}</row>`;
+    lista.forEach((p, i) => { const r = i + 2; x += `<row r="${r}">${cel('A' + r, 26, skuVal(p[0]))}${cel('B' + r, 27, p[1])}</row>`; });
+    return HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><dimension ref="A1:B${lista.length + 1}"/>`
+      + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection activeCell="A2" sqref="A2" pane="bottomLeft"/></sheetView></sheetViews>`
+      + `<sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/><cols><col customWidth="1" min="1" max="1" width="11.63"/><col customWidth="1" min="2" max="2" width="87.5"/></cols>`
+      + `<sheetData>${x}</sheetData></worksheet>`;
+  }
+  // Hoja "Registro Manual" = igual a la del año pasado (Código · Descripción combinada B:D · Stock · Vencimiento)
+  function hojaManual(M){
+    const secs = [...new Set(M.map(c => c.sector).filter(Boolean))].join(', ');
+    const quien = [...new Set(M.map(c => c.quien).filter(Boolean))].join(', ');
+    const fin = Math.max(69, M.length + 2 + 20);
+    let x = `<row r="1">${cel('A1', 31, 'Sector: ' + secs)}${cel('D1', 31, 'Encargado: ' + quien)}</row>`;
+    x += `<row r="2" ht="21" customHeight="1">${cel('A2', 32, 'Código')}${cel('B2', 33, 'Descripción')}${cel('C2', 34)}${cel('D2', 35)}${cel('E2', 32, 'Stock')}${cel('F2', 32, 'Vencimiento')}</row>`;
+    const merges = ['A1:C1', 'D1:F1'];
+    for (let r = 2; r <= fin; r++) merges.push(`B${r}:D${r}`);
+    for (let r = 3; r <= fin; r++) {
+      const c = M[r - 3];
+      x += `<row r="${r}" ht="21" customHeight="1">${cel('A' + r, 37, c ? skuVal(c.sku) : '')}${cel('B' + r, 38, c ? [c.desc, c.obs].filter(Boolean).join(' — ') : '')}${cel('C' + r, 34)}${cel('D' + r, 35)}${cel('E' + r, 37, c ? Number(c.cant) || 0 : '')}${cel('F' + r, 37, c ? (c.venc || 'No corresponde') : '')}</row>`;
+    }
+    return HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><dimension ref="A1:F${fin}"/><sheetViews><sheetView workbookViewId="0"/></sheetViews>`
+      + `<sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/><cols><col customWidth="1" min="2" max="4" width="17"/><col customWidth="1" min="6" max="6" width="22"/></cols>`
+      + `<sheetData>${x}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells></worksheet>`;
+  }
+  // Hojas extra (Consolidado / Diferencias Yiqi) con el mismo estilo de tabla violeta
+  function hojaTabla(enc, filas, anchos, tId, tNombre){
+    const fin = filas.length + 1, ult = col(enc.length - 1);
+    let x = `<row r="1" ht="22.5" customHeight="1">${enc.map((h, i) => cel(col(i) + 1, 5, h)).join('')}</row>`;
+    filas.forEach((f, k) => { const r = k + 2; x += `<row r="${r}" ht="22.5" customHeight="1">${f.map((v, i) => cel(col(i) + r, typeof v === 'number' ? 12 : 13, v)).join('')}</row>`; });
+    const ws = HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><dimension ref="A1:${ult}${fin}"/>`
+      + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection activeCell="A2" sqref="A2" pane="bottomLeft"/></sheetView></sheetViews>`
+      + `<sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/><cols>${anchos.map((w, i) => `<col customWidth="1" min="${i + 1}" max="${i + 1}" width="${w}"/>`).join('')}</cols>`
+      + `<sheetData>${x}</sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>`;
+    const t = HEAD + `<table ${NS.split(' ')[0]} id="${tId}" name="${tNombre}" displayName="${tNombre}" ref="A1:${ult}${Math.max(fin, 2)}"><autoFilter ref="A1:${ult}${Math.max(fin, 2)}"/><tableColumns count="${enc.length}">${enc.map((h, i) => `<tableColumn id="${i + 1}" name="${xe(h)}"/>`).join('')}</tableColumns><tableStyleInfo name="Registro de productos-style 2" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
+    return { ws, tablas: [t] };
+  }
+  // Zip sin compresión (alcanza y no necesita librerías)
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files){
+    const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+    const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    files.forEach(([nombre, txt]) => {
+      const nb = enc.encode(nombre), data = enc.encode(txt), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+      partes.push(new Uint8Array(h.buffer), nb, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nb);
+      off += 30 + nb.length + data.length;
     });
+    const tam = central.reduce((a, p) => a + p.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, tam, true); e.setUint32(16, off, true);
+    return new Blob([...partes, ...central, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function armarXLSX(){
+    const C = conteosArr();
+    const hojas = []; // { nombre, ws, tablas }
+    const usados = new Set();
+    const nomHoja = s => { let b = String(s || 'Sin sector').replace(/[\\/?*\[\]:']/g, ' ').trim().slice(0, 31) || 'Sector'; if (/^(SKU|Registro Manual|Consolidado|Diferencias Yiqi)$/i.test(b)) b = 'Sector ' + b; let n = b, k = 2; while (usados.has(n.toLowerCase())) n = b.slice(0, 27) + ' (' + (k++) + ')'; usados.add(n.toLowerCase()); return n; };
+    let tId = 1;
+    const secs = sectores().concat([...new Set(C.map(c => c.sector))]).filter((v, i, a) => v && a.indexOf(v) === i);
+    secs.forEach(sec => {
+      const R = C.filter(c => c.sector === sec).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      const h = hojaSector(sec, R, tId, tId + 1); tId += 2;
+      hojas.push({ nombre: nomHoja(sec), ws: h.ws, tablas: h.tablas });
+    });
+    // SKU: todo el catálogo + los cargados a mano (para que la fórmula de Descripción los encuentre)
+    const lista = (typeof catalogo !== 'undefined' ? catalogo : []).map(it => [it.s, it.n]);
+    const ya = new Set(lista.map(p => String(p[0])));
+    C.forEach(c => { if (c.sku && !ya.has(String(c.sku))) { ya.add(String(c.sku)); lista.push([c.sku, c.desc || '']); } });
+    usados.add('sku'); hojas.push({ nombre: 'SKU', ws: hojaSKU(lista), tablas: [] });
+    usados.add('registro manual'); hojas.push({ nombre: 'Registro Manual', ws: hojaManual(C.filter(c => c.manual)), tablas: [] });
+    // Consolidado
     const cons = {}; C.forEach(c => { const x = (cons[c.sku] = cons[c.sku] || { sku: c.sku, desc: c.desc, tot: 0, sec: {}, venc: new Set(), obs: new Set() }); x.tot += Number(c.cant) || 0; x.sec[c.sector] = (x.sec[c.sector] || 0) + (Number(c.cant) || 0); if (c.venc) x.venc.add(c.venc); if (c.obs) x.obs.add(c.obs); });
-    const aC = [['SKU de artículo', 'Descripción', 'Stock total', 'Por sector', 'Vencimiento', 'Observaciones']];
-    Object.values(cons).sort((a, b) => String(a.sku).localeCompare(String(b.sku), 'es', { numeric: true })).forEach(x => aC.push([x.sku, x.desc, x.tot, Object.entries(x.sec).map(([s, n]) => `${s}: ${n}`).join(' · '), [...x.venc].join(', ') || 'No corresponde', [...x.obs].join(', ')]));
-    const wsC = XLSX.utils.aoa_to_sheet(aC); wsC['!cols'] = [{ wch: 16 }, { wch: 60 }, { wch: 11 }, { wch: 30 }, { wch: 18 }, { wch: 30 }];
-    XLSX.utils.book_append_sheet(wb, wsC, 'Consolidado');
-    const aD = [['SKU', 'Descripción', 'Contado', 'Yiqi Local', 'Yiqi Depósito', 'Yiqi total', 'Diferencia']];
-    const vistos = new Set();
-    Object.values(cons).forEach(x => { vistos.add(x.sku); const it = catalogoBySku.get(x.sku); const l = it ? Number(it.d1) || 0 : '', d = it ? Number(it.dc) || 0 : ''; aD.push([x.sku, x.desc, x.tot, l, d, it ? l + d : '', it ? x.tot - (l + d) : '']); });
-    (typeof catalogo !== 'undefined' ? catalogo : []).forEach(it => { if (vistos.has(it.s)) return; const l = Number(it.d1) || 0, d = Number(it.dc) || 0; if (l + d > 0) aD.push([it.s, it.n + ' (no contado)', 0, l, d, l + d, -(l + d)]); });
-    const wsD = XLSX.utils.aoa_to_sheet(aD); wsD['!cols'] = [{ wch: 16 }, { wch: 60 }, { wch: 9 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 11 }];
-    XLSX.utils.book_append_sheet(wb, wsD, 'Diferencias Yiqi');
-    const M = C.filter(c => c.manual);
-    const aM = [['Sector', 'Código', 'Descripción', 'Stock', 'Vencimiento', 'Observaciones', 'Quién']];
-    M.forEach(c => aM.push([c.sector, c.sku, c.desc, Number(c.cant) || 0, c.venc || 'No corresponde', c.obs || '', c.quien || '']));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aM), 'Registro Manual');
+    const fC = Object.values(cons).sort((a, b) => String(a.sku).localeCompare(String(b.sku), 'es', { numeric: true })).map(x => [skuVal(x.sku), x.desc || '', x.tot, Object.entries(x.sec).map(([s, n]) => `${s}: ${n}`).join(' · '), [...x.venc].join(', ') || 'No corresponde', [...x.obs].join(', ')]);
+    const hc = hojaTabla(['SKU de artículo', 'Descripción', 'Stock total', 'Por sector', 'Vencimiento', 'Observaciones'], fC, [17.63, 52, 15.13, 30, 25.13, 25], tId++, 'Consolidado');
+    usados.add('consolidado'); hojas.push({ nombre: 'Consolidado', ws: hc.ws, tablas: hc.tablas });
+    // Diferencias con Yiqi
+    const fD = [], vistos = new Set();
+    Object.values(cons).forEach(x => { vistos.add(x.sku); const it = catalogoBySku.get(x.sku); const l = it ? Number(it.d1) || 0 : '', d = it ? Number(it.dc) || 0 : ''; fD.push([skuVal(x.sku), x.desc || '', x.tot, l, d, it ? l + d : '', it ? x.tot - (l + d) : '']); });
+    (typeof catalogo !== 'undefined' ? catalogo : []).forEach(it => { if (vistos.has(it.s)) return; const l = Number(it.d1) || 0, d = Number(it.dc) || 0; if (l + d > 0) fD.push([skuVal(it.s), it.n + ' (no contado)', 0, l, d, l + d, -(l + d)]); });
+    const hd = hojaTabla(['SKU de artículo', 'Descripción', 'Contado', 'Yiqi Local', 'Yiqi Depósito', 'Yiqi total', 'Diferencia'], fD, [17.63, 52, 12, 12, 14, 12, 13], tId++, 'Diferencias_Yiqi');
+    usados.add('diferencias yiqi'); hojas.push({ nombre: 'Diferencias Yiqi', ws: hd.ws, tablas: hd.tablas });
+
+    // Paquete
+    const files = [];
+    let nTabla = 0; const tablasCT = [];
+    hojas.forEach((h, i) => {
+      const n = i + 1;
+      files.push([`xl/worksheets/sheet${n}.xml`, h.ws]);
+      if (h.tablas.length) {
+        const rels = h.tablas.map((t, k) => { nTabla++; files.push([`xl/tables/table${nTabla}.xml`, t]); tablasCT.push(nTabla); return `<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table${nTabla}.xml"/>`; }).join('');
+        files.push([`xl/worksheets/_rels/sheet${n}.xml.rels`, HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`]);
+      }
+    });
+    files.unshift(
+      ['[Content_Types].xml', HEAD + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${hojas.map((h, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${tablasCT.map(k => `<Override PartName="/xl/tables/table${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels', HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', HEAD + `<workbook ${NS}><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${hojas.map((h, i) => `<sheet name="${xe(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+      ['xl/_rels/workbook.xml.rels', HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hojas.map((h, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${hojas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId${hojas.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>`],
+      ['xl/styles.xml', XL_STYLES],
+      ['xl/theme/theme1.xml', XL_THEME]
+    );
+    return zip(files);
+  }
+  function exportar(){
+    let blob;
+    try { blob = armarXLSX(); } catch (e) { console.error('[Inventario] Excel', e); aviso('⚠ No se pudo armar el Excel: ' + e.message, 'error'); return; }
     const nombre = ((S.invs[S.inv] || {}).nombre || 'Inventario').replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g, '');
-    XLSX.writeFile(wb, `${nombre} - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `${nombre} - ${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
 
   // ── Panel de sectores (elegir · crear · renombrar · borrar) ──
