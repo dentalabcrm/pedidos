@@ -27153,7 +27153,7 @@ function _edMarcarFiltrosActivos(){
     <label class="inv-campo">Inventario <select id="inv-sel" onchange="_inv.elegirInv(this.value)"></select></label>
     <button class="inv-btn" onclick="_inv.nuevoInv()" title="Empezar otro inventario (los anteriores quedan guardados)">＋</button>
     <label class="inv-campo">Sector <button type="button" id="inv-sector" class="inv-btn" onclick="_inv.panelSectores()" style="min-width:130px;text-align:left;"></button></label>
-    <label class="inv-campo">Quién cuenta <input id="inv-quien" placeholder="Tu nombre" style="width:130px" oninput="_inv.setQuien(this.value)"></label>
+    <label class="inv-campo">Quién cuenta <input id="inv-quien" placeholder="Tu nombre" style="width:130px" oninput="_inv.setQuien(this.value)" onchange="_inv.setQuien(this.value)"></label>
     <span class="inv-tabs"><button id="inv-tab-contar" onclick="_inv.tab('contar')">Contar</button><button id="inv-tab-resumen" onclick="_inv.tab('resumen')">Resumen</button></span>
     <button class="inv-btn" onclick="_inv.exportar()" title="Excel con el mismo formato del año pasado: una hoja por sector + consolidado + registro manual">⬇ Excel</button>
     <span style="flex:1"></span>
@@ -27182,6 +27182,9 @@ function _edMarcarFiltrosActivos(){
   const hora = ts => { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
   const fallo = e => { console.error('[Inventario]', e); aviso('⚠ No se pudo guardar en Firebase: ' + (e && e.message || e), 'error'); };
   const conteosArr = () => Object.entries(S.conteos || {}).map(([id, c]) => Object.assign({ id }, c));
+  // El nombre se lee siempre del campo "Quién cuenta" (el navegador a veces lo completa solo,
+  // sin avisar, y entonces no quedaba guardado en los renglones ni en el Excel).
+  const quienAhora = () => { const i = document.getElementById('inv-quien'); const v = ((i && i.value) || S.quien || '').trim(); if (v !== S.quien) { S.quien = v; try { localStorage.setItem(LS_QUIEN, v); } catch (e) {} } return v; };
   const sectores = () => Object.keys((S.meta && S.meta.sectores) || {}).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
 
   // ── Inventarios ──
@@ -27294,7 +27297,7 @@ function _edMarcarFiltrosActivos(){
       q = $('inv-q'); foco = true;
     }
     if (q.value !== S.q && document.activeElement !== q) q.value = S.q;
-    $('inv-aviso-quien').innerHTML = !S.quien ? `<div class="inv-aviso">Poné tu nombre en <b>Quién cuenta</b> para que quede registrado.</div>` : '';
+    $('inv-aviso-quien').innerHTML = !quienAhora() ? `<div class="inv-aviso">Poné tu nombre en <b>Quién cuenta</b> para que quede registrado.</div>` : '';
     pintarResultados();
     if (foco) q.focus();
   }
@@ -27423,8 +27426,8 @@ function _edMarcarFiltrosActivos(){
     if (!sku && !desc) { aviso('Poné el código o la descripción', 'warn'); return; }
     const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), manual: manual && !it };
     let pr;
-    if (id) { obj.editadoPor = S.quien || ''; obj.editado = Date.now(); pr = db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).update(obj); }
-    else { Object.assign(obj, { sector: S.sector, quien: S.quien || '', ts: Date.now() }); pr = db.ref(`${RAIZ}/${S.inv}/conteos`).push(obj); }
+    if (id) { obj.editadoPor = quienAhora(); obj.editado = Date.now(); pr = db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).update(obj); }
+    else { Object.assign(obj, { sector: S.sector, quien: quienAhora(), ts: Date.now() }); pr = db.ref(`${RAIZ}/${S.inv}/conteos`).push(obj); }
     pr.then(() => aviso(`✓ ${obj.cant} × ${desc || obj.sku}`)).catch(fallo);
     S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
   }
@@ -27493,7 +27496,7 @@ function _edMarcarFiltrosActivos(){
 
   // Hoja de un sector = "Registro de productos" del año pasado
   function hojaSector(sec, R, tDatos, tReg){
-    const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ');
+    const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ') || quienAhora();
     const fin = Math.max(R.length + 6 + 100, 300); // filas libres con la fórmula, como en el original
     let x = '';
     x += `<row r="1" ht="22.5" customHeight="1">${cel('A1', 1, 'Datos')}${cel('B1', 2, 'Nombres')}${cel('C1', 3)}${cel('D1', 3)}${cel('E1', 3)}</row>`;
@@ -27536,7 +27539,7 @@ function _edMarcarFiltrosActivos(){
   // Hoja "Registro Manual" = igual a la del año pasado (Código · Descripción combinada B:D · Stock · Vencimiento)
   function hojaManual(M){
     const secs = [...new Set(M.map(c => c.sector).filter(Boolean))].join(', ');
-    const quien = [...new Set(M.map(c => c.quien).filter(Boolean))].join(', ');
+    const quien = [...new Set(M.map(c => c.quien).filter(Boolean))].join(', ') || quienAhora();
     const fin = Math.max(69, M.length + 2 + 20);
     let x = `<row r="1">${cel('A1', 31, 'Sector: ' + secs)}${cel('D1', 31, 'Encargado: ' + quien)}</row>`;
     x += `<row r="2" ht="21" customHeight="1">${cel('A2', 32, 'Código')}${cel('B2', 33, 'Descripción')}${cel('C2', 34)}${cel('D2', 35)}${cel('E2', 32, 'Stock')}${cel('F2', 32, 'Vencimiento')}</row>`;
@@ -27720,7 +27723,7 @@ function _edMarcarFiltrosActivos(){
     tab(t){ S.tab = t; pintar(); },
     q(v, ya){ S.q = v; clearTimeout(S._tq); if (ya) pintarResultados(); else S._tq = setTimeout(pintarResultados, 250); },
     qRes(v){ S.qRes = v; S._focoRes = true; clearTimeout(S._tr); S._tr = setTimeout(pintarResumen, 150); },
-    setQuien(v){ S.quien = v.trim(); try { localStorage.setItem(LS_QUIEN, S.quien); } catch (e) {} },
+    setQuien(v){ S.quien = v.trim(); try { localStorage.setItem(LS_QUIEN, S.quien); } catch (e) {} const a = document.getElementById('inv-aviso-quien'); if (a && S.quien) a.innerHTML = ''; },
     elegirInv(id){ if (id && id !== S.inv) escucharInv(id); },
     nuevoInv(){ const n = prompt('Nombre del inventario nuevo (los anteriores quedan guardados):', 'Inventario ' + new Date().getFullYear()); if (n && n.trim()) crearInv(n.trim()); },
     panelSectores, cerrarSectores, usarSector, crearSector, renombrarSector, confirmarRenombre, borrarSector,
