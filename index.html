@@ -27222,18 +27222,29 @@ function _edMarcarFiltrosActivos(){
   }
 
   // ── Contar ──
+  // Mismo buscador que el catálogo (sinónimos, grupos especiales, autocorrector), pero sin los
+  // filtros de la pantalla principal (marca, solo con stock, ofertas…): para contar tiene que aparecer todo.
   function buscar(q){
-    const t = nz(q).trim(); if (!t) return [];
-    const toks = t.split(/\s+/).filter(Boolean);
-    const out = [];
-    for (const it of (typeof catalogo !== 'undefined' ? catalogo : [])) {
-      const sku = nz(it.s), nom = nz(it.n);
-      if (sku === t) { out.unshift(it); continue; }
-      const hay = sku + ' ' + nom + ' ' + nz(it.m || '') + ' ' + nz(it.g || '') + ' ' + nz(it.sg || '');
-      if (toks.every(k => hay.includes(k))) out.push(it);
-      if (out.length > 120) break;
+    const t = String(q || '').trim(); if (!t) return [];
+    const cat = typeof catalogo !== 'undefined' ? catalogo : [];
+    const exacto = cat.find(it => nz(it.s) === nz(t));
+    let res = null;
+    if (typeof buscarProductos === 'function') {
+      const g = { busqueda, filtroMarca, filtroSoloOfertas, filtroSoloStock, filtroSoloFrecuentes, nota: _acNotaCat, ign: _acIgnorarCat };
+      try {
+        busqueda = t; filtroMarca = 'todas'; filtroSoloOfertas = false; filtroSoloStock = false; filtroSoloFrecuentes = false;
+        res = buscarProductos();
+      } catch (e) { console.warn('[Inventario] buscador del catálogo', e); res = null; }
+      finally {
+        busqueda = g.busqueda; filtroMarca = g.filtroMarca; filtroSoloOfertas = g.filtroSoloOfertas; filtroSoloStock = g.filtroSoloStock; filtroSoloFrecuentes = g.filtroSoloFrecuentes; _acNotaCat = g.nota; _acIgnorarCat = g.ign;
+      }
     }
-    return out;
+    if (!res) {
+      const toks = nz(t).split(/\s+/).filter(Boolean);
+      res = cat.filter(it => { const hay = nz(it.s + ' ' + it.n + ' ' + (it.m || '') + ' ' + (it.g || '') + ' ' + (it.sg || '')); return toks.every(k => hay.includes(k)); });
+    }
+    if (exacto) res = [exacto].concat(res.filter(it => it !== exacto));
+    return res.slice(0, 120);
   }
   function delSector(sku){ return conteosArr().filter(c => c.sku === sku && c.sector === S.sector); }
   function enOtros(sku){
@@ -27256,27 +27267,42 @@ function _edMarcarFiltrosActivos(){
       <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
       <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></div>`;
   }
-  function pintarContar(){
+  // El buscador se arma una sola vez por sector y después solo se actualizan los resultados:
+  // así no se pierden letras al escribir rápido (antes se volvía a dibujar el campo en cada tecla).
+  function pintarContar(foco){
     const b = $('inv-body');
     if (!S.sector) {
       b.innerHTML = `<div class="inv-aviso">Elegí el <b>sector</b> que vas a contar (o creá uno nuevo) y poné tu nombre en <b>Quién cuenta</b>.</div><button class="inv-btn prim" style="padding:12px 18px;font-size:15px;" onclick="_inv.panelSectores()">📍 Elegir sector</button>`;
       return;
     }
-    const enfocado = document.activeElement && document.activeElement.id === 'inv-q';
-    const pos = enfocado ? document.activeElement.selectionStart : null;
-    const res = buscar(S.q);
+    let q = $('inv-q');
+    if (!q || b.dataset.sector !== S.sector) {
+      b.dataset.sector = S.sector;
+      b.innerHTML = `
+        <div id="inv-aviso-quien"></div>
+        <div class="inv-buscar">
+          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad" oninput="_inv.q(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.q(this.value,true);const f=document.querySelector('#inv-res .inv-card'); if(f) f.click();}">
+          <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
+        </div>
+        <div id="inv-res"></div>`;
+      q = $('inv-q'); foco = true;
+    }
+    if (q.value !== S.q && document.activeElement !== q) q.value = S.q;
+    $('inv-aviso-quien').innerHTML = !S.quien ? `<div class="inv-aviso">Poné tu nombre en <b>Quién cuenta</b> para que quede registrado.</div>` : '';
+    pintarResultados();
+    if (foco) q.focus();
+  }
+  function pintarResultados(){
+    const box = $('inv-res'); if (!box) return;
+    const txt = String(S.q || '').trim();
+    if (txt) {
+      const res = buscar(txt);
+      box.innerHTML = res.length ? `<div class="inv-grid">${res.map(tarjeta).join('')}</div>` : `<div class="inv-aviso">No encontré "${esc(txt)}" en el catálogo. Si existe pero no aparece, cargalo con "＋ Producto que no está".</div>`;
+      return;
+    }
     const ult = conteosArr().filter(c => c.sector === S.sector).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    b.innerHTML = `
-      ${!S.quien ? `<div class="inv-aviso">Poné tu nombre en <b>Quién cuenta</b> para que quede registrado.</div>` : ''}
-      <div class="inv-buscar">
-        <input id="inv-q" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad" value="${esc(S.q)}" autocomplete="off" oninput="_inv.q(this.value)" onkeydown="if(event.key==='Enter'){const f=document.querySelector('#inv-body .inv-card'); if(f) f.click();}">
-        <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
-      </div>
-      ${S.q ? (res.length ? `<div class="inv-grid">${res.map(tarjeta).join('')}</div>` : `<div class="inv-aviso">No encontré "${esc(S.q)}" en el catálogo. Si existe pero no aparece, cargalo con "＋ Producto que no está".</div>`)
-        : `<div class="inv-tit">Sector ${esc(S.sector)} · ${ult.length} renglón${ult.length !== 1 ? 'es' : ''} · ${new Set(ult.map(c => c.sku)).size} productos · ${ult.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades</div>
-           ${ult.length ? `<div class="inv-lista">${ult.slice(0, 200).map(c => filaConteo(c, true)).join('')}</div>` : `<div style="color:var(--text3);font-size:13px;">Todavía no hay nada contado en este sector.</div>`}`}`;
-    const q = $('inv-q');
-    if (q && (enfocado || !document.getElementById('inv-ficha-bd'))) { q.focus(); try { if (pos != null) q.setSelectionRange(pos, pos); } catch (e) {} }
+    box.innerHTML = `<div class="inv-tit">Sector ${esc(S.sector)} · ${ult.length} renglón${ult.length !== 1 ? 'es' : ''} · ${new Set(ult.map(c => c.sku)).size} productos · ${ult.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades</div>
+      ${ult.length ? `<div class="inv-lista">${ult.slice(0, 200).map(c => filaConteo(c, true)).join('')}</div>` : `<div style="color:var(--text3);font-size:13px;">Todavía no hay nada contado en este sector.</div>`}`;
   }
 
   // ── Ficha para cargar / editar ──
@@ -27315,7 +27341,7 @@ function _edMarcarFiltrosActivos(){
     bd.addEventListener('click', e => { if (e.target === bd) cerrarFicha(); });
     setTimeout(() => { if (bd.contains(document.activeElement) && document.activeElement !== bd) return; const f = manual && !ed ? $('inv-f-sku') : $('inv-f-cant'); if (f) { f.focus(); f.select && f.select(); } }, 30);
   }
-  function cerrarFicha(){ document.getElementById('inv-ficha-bd')?.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
+  function cerrarFicha(){ const habia = document.getElementById('inv-ficha-bd'); if (!habia) return; habia.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
   function guardar(){
     const id = $('inv-f-id').value;
     const cantTxt = String($('inv-f-cant').value).trim();
@@ -27330,7 +27356,7 @@ function _edMarcarFiltrosActivos(){
     if (id) { obj.editadoPor = S.quien || ''; obj.editado = Date.now(); pr = db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).update(obj); }
     else { Object.assign(obj, { sector: S.sector, quien: S.quien || '', ts: Date.now() }); pr = db.ref(`${RAIZ}/${S.inv}/conteos`).push(obj); }
     pr.then(() => aviso(`✓ ${obj.cant} × ${desc || obj.sku}`)).catch(fallo);
-    S.q = ''; cerrarFicha(); pintar();
+    S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
   }
 
   // ── Resumen ──
@@ -27486,7 +27512,7 @@ function _edMarcarFiltrosActivos(){
   // ── API para los botones ──
   window._inv = {
     tab(t){ S.tab = t; pintar(); },
-    q(v){ S.q = v; clearTimeout(S._tq); S._tq = setTimeout(pintarContar, 120); },
+    q(v, ya){ S.q = v; clearTimeout(S._tq); if (ya) pintarResultados(); else S._tq = setTimeout(pintarResultados, 150); },
     qRes(v){ S.qRes = v; S._focoRes = true; clearTimeout(S._tr); S._tr = setTimeout(pintarResumen, 150); },
     setQuien(v){ S.quien = v.trim(); try { localStorage.setItem(LS_QUIEN, S.quien); } catch (e) {} },
     elegirInv(id){ if (id && id !== S.inv) escucharInv(id); },
