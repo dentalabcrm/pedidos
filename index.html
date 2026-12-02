@@ -27366,7 +27366,7 @@ function _edMarcarFiltrosActivos(){
       ${dest ? `<div class="inv-aviso" style="margin-top:8px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
           Ya contado en este sector: <b style="font-size:16px;">${totPrev}</b>
           <small>(${previos.map(c => `${esc(c.cant)}${c.venc ? ' · ' + esc(c.venc) : ''}${c.quien ? ' · ' + esc(c.quien) : ''} ${hora(c.ts)}`).join(' + ')})</small>
-          <div class="inv-chips" style="margin:8px 0 0;">
+          <div class="inv-chips inv-modo" data-nav tabindex="0" style="margin:8px 0 0;">
             <button type="button" id="inv-modo-sumar" class="on" onclick="_inv.modo('sumar')">➕ Sumar a lo ya contado</button>
             <button type="button" id="inv-modo-quitar" onclick="_inv.modo('quitar')">➖ Quitar (me equivoqué)</button>
             <button type="button" id="inv-modo-aparte" onclick="_inv.modo('aparte')">Otro lote aparte</button>
