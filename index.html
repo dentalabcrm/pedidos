@@ -27580,7 +27580,7 @@ function _edMarcarFiltrosActivos(){
       const c = R[r - 7];
       const desc = c ? (c.desc || (catalogoBySku.get(c.sku) || {}).n || '') : '';
       x += `<row r="${r}" ht="22.5" customHeight="1">`
-        + (c ? cel('A' + r, 7, skuVal(c.sku)) : cel('A' + r, 7))
+        + (c ? cel('A' + r, 11, skuVal(c.sku)) : cel('A' + r, 11)) // SKU alineado a la izquierda (numéricos y con letras parejos)
         + cel('B' + r, 8, desc) // texto fijo (ya no depende de la hoja SKU)
         + (c ? cel('C' + r, 12, Number(c.cant) || 0) : cel('C' + r, 12))
         + cel('D' + r, 13, c ? (c.venc || 'No corresponde') : '')
@@ -27667,7 +27667,8 @@ function _edMarcarFiltrosActivos(){
     let tId = 1;
     const secs = sectores().concat([...new Set(C.map(c => c.sector))]).filter((v, i, a) => v && a.indexOf(v) === i);
     secs.forEach(sec => {
-      const R = C.filter(c => c.sector === sec).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      // Ordenados por SKU de menor a mayor, leyendo los números como números (244, 888, 1002, 31024-4, 32791…)
+      const R = C.filter(c => c.sector === sec).sort((a, b) => String(a.sku).localeCompare(String(b.sku), 'es', { numeric: true, sensitivity: 'base' }) || (a.ts || 0) - (b.ts || 0));
       const h = hojaSector(sec, R, tId, tId + 1); tId += 2;
       hojas.push({ nombre: nomHoja(sec), ws: h.ws, tablas: h.tablas });
     });
