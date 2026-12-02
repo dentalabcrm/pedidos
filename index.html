@@ -6430,9 +6430,31 @@ function _presuCondicionesDesdeDatos(datos){
     if (datos.sucursalDireccion) dir = `Sucursal, ${datos.sucursalDireccion}`;
     else { const ps = ['Sucursal']; if (datos.provincia) ps.push(datos.provincia); if (datos.localidad) ps.push(cap(datos.localidad)); dir = ps.join(', '); }
   }
-  if (dir) partes.push(`Dirección de envío: ${dir}`);
+  // un rótulo suelto del PDF (ej. "Forma:") no es una dirección
+  if (dir && !/^[\wÁÉÍÓÚáéíóúñÑ .]{1,25}:\s*$/.test(String(dir).trim()) && !/^(forma|condici[oó]n|observaci|total|vendedor)\b/i.test(String(dir).trim())) partes.push(`Dirección de envío: ${dir}`);
   return partes.join('\n');
 }
+// Después de cargar el pedido en Yiqi desde el catálogo: el presupuesto queda con el cliente, el CUIT
+// y las condiciones comerciales de ese pedido (día, horario, dirección, transporte y pago).
+window._presuCargarDesdePedidoYiqi = function(d){
+  if (!d) return;
+  if (d.cliente) _presuClienteNombre = d.cliente;
+  const cuit = String(d.cuit || '').replace(/\D/g, ''); if (cuit) _presuClienteDni = cuit;
+  const env = String(d.envio || '').toUpperCase(), envia = /^ENVIAR/.test(env), retira = /^RETIRA/.test(env);
+  const L = [];
+  if (envia) {
+    if (d.dia) L.push(`Día de entrega: ${d.dia}`);
+    if (d.hor) L.push(`Horario: ${d.hor}`);
+    const dir = [d.dir, d.ciu, d.prov].map(x => String(x || '').trim()).filter(Boolean).join(', ') + (d.cp ? ` (${d.cp})` : '');
+    if (String(d.dir || '').trim()) L.push(`Dirección de envío: ${dir}`);
+    if (d.tr) L.push(`Transporte: ${d.tr}${d.tipo ? ' (' + String(d.tipo).toLowerCase() + ')' : ''}`);
+  } else if (retira) L.push('Retira en el local');
+  if (d.pago) L.push(`Pago: ${String(d.pago).charAt(0) + String(d.pago).slice(1).toLowerCase()}`);
+  if (L.length) _presuCondiciones = L.join('\n');
+  _presuTransporte = d.tr || _presuTransporte || '';
+  try { renderCarrito(); } catch (e) {}
+  try { if (document.getElementById('pedido-full-backdrop') && typeof abrirVistaCompletaPedido === 'function') abrirVistaCompletaPedido(true); } catch (e) {}
+};
 function _presuArmarTextoConfirmacion({ dia, direccion, horario, cobro, monto }) {
   let d = (dia || '').replace(/^\s*para\s+/i, '').trim().toLowerCase();
   if (d && !/^el\s/.test(d) && /^(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)/.test(d)) d = 'el ' + d;
@@ -12108,6 +12130,11 @@ document.addEventListener('keydown', (e) => {
         } catch (e) { console.warn('[yiqi-cat] no se pudo buscar el N° del pedido', e); }
       }
       try { localStorage.setItem(LS_ULTIMO, JSON.stringify({ id: newId, numero, ts: Date.now(), firma: firma(nombreClienteSugerido(), items) })); } catch (e) {}
+      // El presupuesto del catálogo queda "cargado": cliente, CUIT y condiciones comerciales del pedido
+      try { if (typeof window._presuCargarDesdePedidoYiqi === 'function') window._presuCargarDesdePedidoYiqi({
+        cliente: _cli.CLIE_NOMBRE || _cli.CLIE_RAZON_SOCIAL || '', cuit: _cli.CLIE_CUIT || '',
+        envio: estadoEnvioFinal(), dia: val('yqc-obs-dia'), hor: val('yqc-obs-hor'), tr: val('yqc-obs-tr') || val('yqc-env-tr'), tipo: val('yqc-obs-tipo') || val('yqc-env-tipo'),
+        pago: val('yqc-pago') || val('yqc-obs-cp'), dir: val('yqc-dir'), ciu: val('yqc-ciu') || val('yqc-loc'), prov: val('yqc-prov'), cp: val('yqc-cp') }); } catch (eCp) { console.warn('[presupuesto cargado]', eCp); }
       try { if (typeof window._cotizMarcarYiqi === 'function') window._cotizMarcarYiqi(numero || ('ID ' + newId)); } catch (eCz) {}
       mostrarExito(newId, numero, totalYiqi, tot, envMsg, excl, datosMail);
       actualizarBarra();
