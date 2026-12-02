@@ -7895,6 +7895,7 @@ function renderPrincipal(){
 
     ${esAdminCatalogo() ? `
     <div class="barra-admin-precios" style="background:#7c3aed12;border:1px solid #7c3aed40;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <button onclick="_invAbrir()" title="Inventario: contar el stock por sector con las fotos del catálogo (celular o PC) — atajo: tecla 5" style="border:1px solid #0c447c;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;background:#e0f2fe;color:#0c447c;">📦 Inventario</button>
       <button onclick="_edCatAbrir()" title="Envíos Dentalab (lo mismo que la pestaña del CRM, como Juan Martin Gaffuri) — atajo: tecla 3" style="border:1px solid #0f172a;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;background:#0f172a;color:#fff;display:inline-flex;align-items:center;gap:6px;">🛵 Envíos Dentalab<span id="ed-tab-badge" style="display:none;background:#3b82f6;color:#fff;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-guia-badge" style="display:none;background:#38bdf8;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span><span id="ed-cobro-verificar-badge" style="display:none;background:#f59e0b;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;"></span></button>
       <span style="font-size:12px;font-weight:700;color:#7c3aed;white-space:nowrap;">👁 Vista de precios (solo admin):</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -27078,5 +27079,397 @@ function _edMarcarFiltrosActivos(){
   document.addEventListener('input', e => { if (e.target && e.target.id === 'ed-search') _edMarcarFiltrosActivos(); }, true);
 })();
 </script>
+
+<style id="inv-css">
+  /* ══ Inventario (solo admin) ══ */
+  #inv-root{ position:fixed; inset:0; z-index:9150; background:var(--bg, #f4f6fa); color:var(--text); display:none; flex-direction:column; font-family:"DM Sans",sans-serif; }
+  #inv-root.abierto{ display:flex; }
+  #inv-root *{ box-sizing:border-box; }
+  #inv-head{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--border); }
+  #inv-head h2{ margin:0; font-size:16px; font-weight:800; white-space:nowrap; }
+  .inv-campo{ display:flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--text2); }
+  .inv-campo select, .inv-campo input{ border:1px solid var(--border); border-radius:8px; padding:6px 8px; font-size:13px; background:var(--panel); color:var(--text); font-family:inherit; min-width:0; }
+  .inv-btn{ border:1px solid var(--border); background:var(--panel2); color:var(--text); border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; font-family:inherit; }
+  .inv-btn:hover{ border-color:#0284c7; }
+  .inv-btn.prim{ background:#0284c7; border-color:#0284c7; color:#fff; }
+  .inv-btn.ok{ background:#10b981; border-color:#10b981; color:#fff; }
+  .inv-btn.peligro{ color:#dc2626; }
+  .inv-tabs{ display:inline-flex; background:var(--panel2); border:1px solid var(--border); border-radius:9px; padding:2px; }
+  .inv-tabs button{ border:none; background:none; padding:5px 12px; border-radius:7px; font-size:12.5px; font-weight:700; color:var(--text2); cursor:pointer; font-family:inherit; }
+  .inv-tabs button.act{ background:var(--panel); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  #inv-body{ flex:1; overflow:auto; padding:14px; }
+  .inv-buscar{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .inv-buscar input{ flex:1 1 260px; font-size:16px; padding:11px 14px; border:2px solid #0284c7; border-radius:12px; background:var(--panel); color:var(--text); font-family:inherit; outline:none; }
+  .inv-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+  .inv-card{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:8px; cursor:pointer; display:flex; flex-direction:column; gap:4px; position:relative; transition:transform .12s, box-shadow .12s; }
+  .inv-card:hover{ transform:translateY(-2px); box-shadow:0 8px 18px rgba(15,23,42,.12); }
+  .inv-card.contado{ border:2px solid #10b981; background:#ecfdf5; }
+  .inv-card img, .inv-card .inv-sinfoto{ width:100%; aspect-ratio:1/1; object-fit:contain; background:#fff; border-radius:8px; }
+  .inv-card .inv-sinfoto{ display:flex; align-items:center; justify-content:center; font-size:30px; color:#cbd5e1; }
+  .inv-card .s{ font-size:11px; font-weight:800; color:#0284c7; font-family:"DM Mono",monospace; }
+  .inv-card .n{ font-size:12px; font-weight:700; line-height:1.25; color:var(--text); }
+  .inv-card .b{ position:absolute; top:6px; right:6px; background:#10b981; color:#fff; font-size:12px; font-weight:800; border-radius:999px; padding:2px 8px; }
+  .inv-card .o{ font-size:10.5px; color:var(--text3); }
+  .inv-lista{ background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .inv-fila{ display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--border); font-size:13px; }
+  .inv-fila:last-child{ border-bottom:none; }
+  .inv-fila img{ width:40px; height:40px; object-fit:contain; background:#fff; border-radius:6px; flex-shrink:0; }
+  .inv-fila .t{ flex:1; min-width:0; }
+  .inv-fila .t b{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .inv-fila .t small{ color:var(--text3); }
+  .inv-fila .c{ font-size:16px; font-weight:800; white-space:nowrap; }
+  .inv-tit{ font-size:13px; font-weight:800; color:var(--text2); margin:14px 0 8px; }
+  .inv-tabla{ width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; font-size:12.5px; }
+  .inv-tabla th{ text-align:left; background:var(--panel2); padding:7px 9px; font-size:11.5px; color:var(--text2); }
+  .inv-tabla td{ padding:6px 9px; border-top:1px solid var(--border); vertical-align:top; }
+  .inv-tabla td.num, .inv-tabla th.num{ text-align:right; white-space:nowrap; }
+  .inv-kpis{ display:flex; flex-wrap:wrap; gap:10px; }
+  .inv-kpi{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px 14px; min-width:130px; }
+  .inv-kpi b{ display:block; font-size:22px; }
+  .inv-kpi span{ font-size:11.5px; color:var(--text3); font-weight:700; }
+  #inv-ficha-bd{ position:fixed; inset:0; z-index:9200; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:12px; }
+  #inv-ficha{ background:var(--panel); color:var(--text); border-radius:16px; width:100%; max-width:460px; max-height:94vh; overflow:auto; padding:16px; box-shadow:0 24px 60px rgba(0,0,0,.35); font-family:"DM Sans",sans-serif; }
+  #inv-ficha img{ width:100%; max-height:240px; object-fit:contain; background:#fff; border-radius:12px; }
+  .inv-cant{ display:flex; align-items:center; gap:8px; margin:10px 0; }
+  .inv-cant button{ width:52px; height:52px; border-radius:12px; border:none; background:#0c447c; color:#fff; font-size:26px; font-weight:800; cursor:pointer; }
+  .inv-cant input{ flex:1; height:52px; font-size:26px; font-weight:800; text-align:center; border:2px solid #0284c7; border-radius:12px; background:var(--panel); color:var(--text); min-width:0; }
+  .inv-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .inv-chips button{ border:1px solid var(--border); background:var(--panel2); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:700; cursor:pointer; color:var(--text2); font-family:inherit; }
+  .inv-chips button.on{ background:#fef3c7; border-color:#f59e0b; color:#92400e; }
+  .inv-lbl{ font-size:11.5px; font-weight:800; color:var(--text3); margin-top:10px; display:block; letter-spacing:.3px; }
+  .inv-in{ width:100%; border:1px solid var(--border); border-radius:10px; padding:9px 11px; font-size:14px; background:var(--panel); color:var(--text); font-family:inherit; }
+  .inv-aviso{ background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:10px; }
+  @media (max-width:640px){ #inv-head h2{ width:100%; } .inv-grid{ grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); } }
+</style>
+<div id="inv-root">
+  <div id="inv-head">
+    <h2>📦 Inventario</h2>
+    <label class="inv-campo">Inventario <select id="inv-sel" onchange="_inv.elegirInv(this.value)"></select></label>
+    <button class="inv-btn" onclick="_inv.nuevoInv()" title="Empezar otro inventario (los anteriores quedan guardados)">＋</button>
+    <label class="inv-campo">Sector <select id="inv-sector" onchange="_inv.elegirSector(this.value)"></select></label>
+    <label class="inv-campo">Quién cuenta <input id="inv-quien" placeholder="Tu nombre" style="width:130px" oninput="_inv.setQuien(this.value)"></label>
+    <span class="inv-tabs"><button id="inv-tab-contar" onclick="_inv.tab('contar')">Contar</button><button id="inv-tab-resumen" onclick="_inv.tab('resumen')">Resumen</button></span>
+    <button class="inv-btn" onclick="_inv.exportar()" title="Excel con el mismo formato del año pasado: una hoja por sector + consolidado + registro manual">⬇ Excel</button>
+    <span style="flex:1"></span>
+    <span id="inv-estado" style="font-size:11.5px;color:var(--text3);"></span>
+    <button class="inv-btn" onclick="_invCerrar()">✕ Cerrar</button>
+  </div>
+  <div id="inv-body"></div>
+</div>
+<script>
+// ══ Inventario (solo admin) ═══════════════════════════════════════════════════════════
+// Sección para contar el stock desde cero con las fotos y el buscador del catálogo.
+// Se guarda en Firebase (dentalab/inventario/<id>): pueden contar varias personas a la vez
+// desde el celular o la PC, cada uno en su sector, y queda quién contó qué y a qué hora.
+// El stock de Yiqi NO se muestra mientras se cuenta; recién en Resumen, a pedido.
+// Al terminar: Excel con el formato del año pasado (una hoja por sector, SKU · Descripción ·
+// Stock · Vencimiento · Observaciones) + consolidado + diferencias con Yiqi + registro manual.
+(function(){
+  const LS_INV = 'dentalab_inv_actual', LS_QUIEN = 'dentalab_inv_quien', LS_SECTOR = 'dentalab_inv_sector';
+  const RAIZ = 'dentalab/inventario', LISTA = 'dentalab/inventario_lista';
+  const S = { inv: null, invs: {}, meta: {}, conteos: {}, sector: '', quien: '', tab: 'contar', q: '', verYiqi: false, refConteos: null, refMeta: null, iniciado: false };
+  const esc = x => (typeof escHtml === 'function' ? escHtml(x) : String(x == null ? '' : x));
+  const $ = id => document.getElementById(id);
+  const aviso = (m, t) => { try { showToast(m, t || 'ok'); } catch (e) {} };
+  const nz = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const foto = (it, w) => it && it.img ? `https://drive.google.com/thumbnail?id=${it.img}&sz=w${w || 150}` : '';
+  const hora = ts => { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const fallo = e => { console.error('[Inventario]', e); aviso('⚠ No se pudo guardar en Firebase: ' + (e && e.message || e), 'error'); };
+  const conteosArr = () => Object.entries(S.conteos || {}).map(([id, c]) => Object.assign({ id }, c));
+  const sectores = () => Object.keys((S.meta && S.meta.sectores) || {}).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+
+  // ── Inventarios ──
+  function escucharInv(id){
+    if (S.refConteos) S.refConteos.off(); if (S.refMeta) S.refMeta.off();
+    S.inv = id; S.conteos = {}; S.meta = {};
+    try { localStorage.setItem(LS_INV, id); } catch (e) {}
+    S.refMeta = db.ref(`${RAIZ}/${id}/meta`);
+    S.refMeta.on('value', sn => { S.meta = sn.val() || {}; pintarHead(); pintar(); }, fallo);
+    S.refConteos = db.ref(`${RAIZ}/${id}/conteos`);
+    S.refConteos.on('value', sn => { S.conteos = sn.val() || {}; $('inv-estado').textContent = `☁ ${Object.keys(S.conteos).length} renglones · al día ${new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`; pintar(); }, fallo);
+  }
+  function iniciar(){
+    if (S.iniciado) return; S.iniciado = true;
+    try { S.quien = localStorage.getItem(LS_QUIEN) || ''; S.sector = localStorage.getItem(LS_SECTOR) || ''; } catch (e) {}
+    $('inv-quien').value = S.quien;
+    db.ref(LISTA).on('value', sn => {
+      S.invs = sn.val() || {};
+      if (!Object.keys(S.invs).length) { crearInv('Inventario ' + new Date().getFullYear()); return; }
+      let id = S.inv;
+      if (!id) { try { id = localStorage.getItem(LS_INV); } catch (e) {} }
+      if (!id || !S.invs[id]) id = Object.keys(S.invs).sort((a, b) => (S.invs[b].creado || 0) - (S.invs[a].creado || 0))[0];
+      if (id !== S.inv) escucharInv(id); else pintarHead();
+    }, fallo);
+  }
+  function crearInv(nombre){
+    const id = 'inv_' + Date.now().toString(36);
+    const quien = S.quien || '';
+    db.ref(`${LISTA}/${id}`).set({ nombre, creado: Date.now(), por: quien }).then(() => {
+      db.ref(`${RAIZ}/${id}/meta`).set({ nombre, creado: Date.now(), por: quien, sectores: {} });
+      if (S.inv !== id) escucharInv(id);
+    }).catch(fallo);
+  }
+  function pintarHead(){
+    const sel = $('inv-sel'); if (!sel) return;
+    const ids = Object.keys(S.invs).sort((a, b) => (S.invs[b].creado || 0) - (S.invs[a].creado || 0));
+    sel.innerHTML = ids.map(id => `<option value="${id}" ${id === S.inv ? 'selected' : ''}>${esc(S.invs[id].nombre || id)}</option>`).join('');
+    const ss = sectores();
+    if (S.sector && !ss.includes(S.sector)) ss.push(S.sector);
+    $('inv-sector').innerHTML = `<option value="">— elegí —</option>` + ss.map(s => `<option value="${esc(s)}" ${s === S.sector ? 'selected' : ''}>${esc(s)}</option>`).join('') + `<option value="__nuevo">＋ Nuevo sector…</option>`;
+    $('inv-tab-contar').classList.toggle('act', S.tab === 'contar');
+    $('inv-tab-resumen').classList.toggle('act', S.tab === 'resumen');
+  }
+
+  // ── Contar ──
+  function buscar(q){
+    const t = nz(q).trim(); if (!t) return [];
+    const toks = t.split(/\s+/).filter(Boolean);
+    const out = [];
+    for (const it of (typeof catalogo !== 'undefined' ? catalogo : [])) {
+      const sku = nz(it.s), nom = nz(it.n);
+      if (sku === t) { out.unshift(it); continue; }
+      const hay = sku + ' ' + nom + ' ' + nz(it.m || '') + ' ' + nz(it.g || '') + ' ' + nz(it.sg || '');
+      if (toks.every(k => hay.includes(k))) out.push(it);
+      if (out.length > 120) break;
+    }
+    return out;
+  }
+  function delSector(sku){ return conteosArr().filter(c => c.sku === sku && c.sector === S.sector); }
+  function enOtros(sku){
+    const m = {}; conteosArr().forEach(c => { if (c.sku === sku && c.sector !== S.sector) m[c.sector] = (m[c.sector] || 0) + (Number(c.cant) || 0); });
+    return Object.entries(m).map(([s, n]) => `${s}: ${n}`).join(' · ');
+  }
+  function tarjeta(it){
+    const ds = delSector(it.s), tot = ds.reduce((a, c) => a + (Number(c.cant) || 0), 0), otros = enOtros(it.s);
+    return `<div class="inv-card${ds.length ? ' contado' : ''}" onclick="_inv.ficha('${esc(it.s)}')">
+      ${ds.length ? `<span class="b">✓ ${tot}</span>` : ''}
+      ${it.img ? `<img src="${foto(it)}" loading="lazy" alt="">` : `<div class="inv-sinfoto">🦷</div>`}
+      <span class="s">${esc(it.s)}</span><span class="n">${esc(it.n)}</span>
+      ${otros ? `<span class="o">También en ${esc(otros)}</span>` : ''}</div>`;
+  }
+  function filaConteo(c, conFoto){
+    const it = catalogoBySku.get(c.sku);
+    return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" alt="">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
+      <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}</small></div>
+      <span class="c">${esc(c.cant)}</span>
+      <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
+      <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></div>`;
+  }
+  function pintarContar(){
+    const b = $('inv-body');
+    if (!S.sector) {
+      b.innerHTML = `<div class="inv-aviso">Elegí arriba el <b>sector</b> que vas a contar (o creá uno con "＋ Nuevo sector…") y poné tu nombre en <b>Quién cuenta</b>.</div>`;
+      return;
+    }
+    const enfocado = document.activeElement && document.activeElement.id === 'inv-q';
+    const pos = enfocado ? document.activeElement.selectionStart : null;
+    const res = buscar(S.q);
+    const ult = conteosArr().filter(c => c.sector === S.sector).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    b.innerHTML = `
+      ${!S.quien ? `<div class="inv-aviso">Poné tu nombre en <b>Quién cuenta</b> para que quede registrado.</div>` : ''}
+      <div class="inv-buscar">
+        <input id="inv-q" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad" value="${esc(S.q)}" autocomplete="off" oninput="_inv.q(this.value)" onkeydown="if(event.key==='Enter'){const f=document.querySelector('#inv-body .inv-card'); if(f) f.click();}">
+        <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
+      </div>
+      ${S.q ? (res.length ? `<div class="inv-grid">${res.map(tarjeta).join('')}</div>` : `<div class="inv-aviso">No encontré "${esc(S.q)}" en el catálogo. Si existe pero no aparece, cargalo con "＋ Producto que no está".</div>`)
+        : `<div class="inv-tit">Sector ${esc(S.sector)} · ${ult.length} renglón${ult.length !== 1 ? 'es' : ''} · ${new Set(ult.map(c => c.sku)).size} productos · ${ult.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades</div>
+           ${ult.length ? `<div class="inv-lista">${ult.slice(0, 200).map(c => filaConteo(c, true)).join('')}</div>` : `<div style="color:var(--text3);font-size:13px;">Todavía no hay nada contado en este sector.</div>`}`}`;
+    const q = $('inv-q');
+    if (q && (enfocado || !document.getElementById('inv-ficha-bd'))) { q.focus(); try { if (pos != null) q.setSelectionRange(pos, pos); } catch (e) {} }
+  }
+
+  // ── Ficha para cargar / editar ──
+  const CHIPS = ['Discontinuado', 'Roto', 'Vencido', 'Sin etiqueta', 'Muestra'];
+  function abrirFicha(opt){
+    // opt: { sku, id (editar), manual }
+    document.getElementById('inv-ficha-bd')?.remove();
+    const ed = opt.id ? S.conteos[opt.id] : null;
+    const sku = ed ? ed.sku : (opt.sku || '');
+    const it = sku ? catalogoBySku.get(sku) : null;
+    const manual = opt.manual || (ed && ed.manual);
+    const previos = !opt.id && sku ? delSector(sku) : [];
+    const bd = document.createElement('div'); bd.id = 'inv-ficha-bd';
+    bd.innerHTML = `<div id="inv-ficha">
+      ${it && it.img ? `<img src="${foto(it, 500)}" alt="">` : ''}
+      ${manual ? `<div style="font-size:15px;font-weight:800;">Producto que no está en el catálogo</div>
+        <label class="inv-lbl">CÓDIGO / SKU</label><input id="inv-f-sku" class="inv-in" value="${esc(sku)}" placeholder="Ej. 70272">
+        <label class="inv-lbl">DESCRIPCIÓN</label><input id="inv-f-desc" class="inv-in" value="${esc(ed ? ed.desc : '')}" placeholder="Nombre del producto">`
+      : `<div style="font-size:12px;font-weight:800;color:#0284c7;font-family:'DM Mono',monospace;margin-top:8px;">${esc(sku)}</div>
+         <div style="font-size:16px;font-weight:800;line-height:1.3;">${esc(it ? it.n : (ed && ed.desc) || sku)}</div>`}
+      <div style="font-size:12px;color:var(--text3);margin-top:4px;">Sector <b>${esc(ed ? ed.sector : S.sector)}</b>${ed ? ' · editando lo que cargó ' + esc(ed.quien || '') : ''}</div>
+      ${previos.length ? `<div class="inv-aviso" style="margin-top:8px;">Ya cargado en este sector: ${previos.map(c => `<b>${esc(c.cant)}</b>${c.venc ? ' (vence ' + esc(c.venc) + ')' : ''}`).join(' + ')}. Lo que cargues ahora se <b>suma</b> como otro renglón (por ej. otro lote). Para corregir, usá ✏️ en la lista.</div>` : ''}
+      <label class="inv-lbl">CANTIDAD</label>
+      <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" type="number" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.guardar();}"><button type="button" onclick="_inv.mas(1)">+</button></div>
+      <label class="inv-lbl">VENCIMIENTO (opcional)</label>
+      <input id="inv-f-venc" class="inv-in" value="${esc(ed ? ed.venc || '' : '')}" placeholder="Ej. 03/2027 — dejalo vacío si no corresponde" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.guardar();}">
+      <label class="inv-lbl">OBSERVACIONES (opcional)</label>
+      <div class="inv-chips">${CHIPS.map(c => `<button type="button" onclick="_inv.chip(this,'${c}')" class="${ed && (ed.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
+      <input id="inv-f-obs" class="inv-in" value="${esc(ed ? ed.obs || '' : '')}" placeholder="Algo para aclarar" onkeydown="if(event.key==='Enter'){event.preventDefault();_inv.guardar();}">
+      <input type="hidden" id="inv-f-id" value="${esc(opt.id || '')}"><input type="hidden" id="inv-f-skufijo" value="${esc(manual ? '' : sku)}">
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="inv-btn" style="flex:1;padding:12px;" onclick="_inv.cerrarFicha()">Cancelar</button>
+        <button class="inv-btn ok" style="flex:2;padding:12px;font-size:15px;" onclick="_inv.guardar()">✓ Guardar</button>
+      </div></div>`;
+    document.body.appendChild(bd);
+    bd.addEventListener('click', e => { if (e.target === bd) cerrarFicha(); });
+    setTimeout(() => { if (bd.contains(document.activeElement) && document.activeElement !== bd) return; const f = manual && !ed ? $('inv-f-sku') : $('inv-f-cant'); if (f) { f.focus(); f.select && f.select(); } }, 30);
+  }
+  function cerrarFicha(){ document.getElementById('inv-ficha-bd')?.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
+  function guardar(){
+    const id = $('inv-f-id').value;
+    const cantTxt = String($('inv-f-cant').value).trim();
+    if (cantTxt === '' || isNaN(Number(cantTxt)) || Number(cantTxt) < 0) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); return; }
+    const manual = !!$('inv-f-sku');
+    const sku = manual ? String($('inv-f-sku').value).trim() : $('inv-f-skufijo').value;
+    const it = catalogoBySku.get(sku);
+    const desc = manual ? String($('inv-f-desc').value).trim() : (it ? it.n : (id && S.conteos[id] ? S.conteos[id].desc : ''));
+    if (!sku && !desc) { aviso('Poné el código o la descripción', 'warn'); return; }
+    const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), manual: manual && !it };
+    let pr;
+    if (id) { obj.editadoPor = S.quien || ''; obj.editado = Date.now(); pr = db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).update(obj); }
+    else { Object.assign(obj, { sector: S.sector, quien: S.quien || '', ts: Date.now() }); pr = db.ref(`${RAIZ}/${S.inv}/conteos`).push(obj); }
+    pr.then(() => aviso(`✓ ${obj.cant} × ${desc || obj.sku}`)).catch(fallo);
+    S.q = ''; cerrarFicha(); pintar();
+  }
+
+  // ── Resumen ──
+  function pintarResumen(){
+    const b = $('inv-body'); const C = conteosArr();
+    const porSec = {}; C.forEach(c => { const s = (porSec[c.sector] = porSec[c.sector] || { r: 0, skus: new Set(), u: 0, q: new Set() }); s.r++; s.skus.add(c.sku); s.u += Number(c.cant) || 0; if (c.quien) s.q.add(c.quien); });
+    const cons = {}; C.forEach(c => { const k = c.sku; const x = (cons[k] = cons[k] || { sku: k, desc: c.desc, tot: 0, sec: {}, venc: new Set(), obs: new Set(), dupl: false, manual: c.manual }); x.tot += Number(c.cant) || 0; x.sec[c.sector] = (x.sec[c.sector] || 0) + 1; if (c.venc) x.venc.add(c.venc); if (c.obs) x.obs.add(c.obs); });
+    Object.values(cons).forEach(x => { x.dupl = Object.values(x.sec).some(n => n > 1); });
+    const lista = Object.values(cons).sort((a, b) => String(a.desc || a.sku).localeCompare(String(b.desc || b.sku), 'es'));
+    const totU = C.reduce((a, c) => a + (Number(c.cant) || 0), 0);
+    const filtro = nz(S.qRes || '');
+    const visibles = lista.filter(x => !filtro || nz(x.sku + ' ' + x.desc).includes(filtro));
+    let difHtml = '';
+    if (S.verYiqi) {
+      const filas = [];
+      const vistos = new Set();
+      lista.forEach(x => { const it = catalogoBySku.get(x.sku); vistos.add(x.sku); const y = it ? (Number(it.d1) || 0) + (Number(it.dc) || 0) : null; filas.push({ sku: x.sku, desc: x.desc, cont: x.tot, y, dif: y == null ? null : x.tot - y }); });
+      (typeof catalogo !== 'undefined' ? catalogo : []).forEach(it => { if (vistos.has(it.s)) return; const y = (Number(it.d1) || 0) + (Number(it.dc) || 0); if (y > 0) filas.push({ sku: it.s, desc: it.n, cont: 0, y, dif: -y, noContado: true }); });
+      filas.sort((a, b) => Math.abs(b.dif || 0) - Math.abs(a.dif || 0));
+      const conDif = filas.filter(f => f.dif);
+      difHtml = `<div class="inv-tit">Diferencias con el stock de Yiqi (Local + Depósito) · ${conDif.length} con diferencia</div>
+        <table class="inv-tabla"><tr><th>SKU</th><th>Producto</th><th class="num">Contado</th><th class="num">Yiqi</th><th class="num">Diferencia</th></tr>
+        ${conDif.slice(0, 400).map(f => `<tr><td>${esc(f.sku)}</td><td>${esc(f.desc)}${f.noContado ? ' <small style="color:#dc2626">(no contado)</small>' : ''}</td><td class="num">${f.cont}</td><td class="num">${f.y == null ? '—' : f.y}</td><td class="num" style="font-weight:800;color:${f.dif > 0 ? '#059669' : '#dc2626'}">${f.dif > 0 ? '+' : ''}${f.dif}</td></tr>`).join('')}</table>`;
+    }
+    b.innerHTML = `
+      <div class="inv-kpis">
+        <div class="inv-kpi"><b>${C.length}</b><span>renglones cargados</span></div>
+        <div class="inv-kpi"><b>${lista.length}</b><span>productos distintos</span></div>
+        <div class="inv-kpi"><b>${totU.toLocaleString('es-AR')}</b><span>unidades</span></div>
+        <div class="inv-kpi"><b>${Object.keys(porSec).length}</b><span>sectores</span></div>
+      </div>
+      <div class="inv-tit">Por sector</div>
+      <table class="inv-tabla"><tr><th>Sector</th><th class="num">Renglones</th><th class="num">Productos</th><th class="num">Unidades</th><th>Quién contó</th></tr>
+      ${Object.keys(porSec).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map(s => `<tr><td><b>${esc(s)}</b></td><td class="num">${porSec[s].r}</td><td class="num">${porSec[s].skus.size}</td><td class="num">${porSec[s].u}</td><td>${esc([...porSec[s].q].join(', '))}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--text3)">Todavía no hay nada contado.</td></tr>'}</table>
+      <div class="inv-tit" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">Consolidado (todos los sectores sumados)
+        <input class="inv-in" style="max-width:260px;padding:5px 9px;font-size:12.5px;" placeholder="Filtrar…" value="${esc(S.qRes || '')}" oninput="_inv.qRes(this.value)" id="inv-qres"></div>
+      <table class="inv-tabla"><tr><th>SKU</th><th>Producto</th><th class="num">Total</th><th>Por sector</th><th>Vencimiento</th><th>Obs.</th></tr>
+      ${visibles.slice(0, 600).map(x => `<tr><td>${esc(x.sku)}${x.manual ? ' <small>manual</small>' : ''}</td><td>${esc(x.desc)}${x.dupl ? ' <span title="En algún sector se cargó en más de un renglón (puede ser otro lote, o un doble conteo)" style="color:#d97706">⚠</span>' : ''}</td><td class="num"><b>${x.tot}</b></td><td>${Object.entries(x.sec).map(([s, n]) => esc(s) + (n > 1 ? `×${n}` : '')).join(', ')}</td><td>${esc([...x.venc].join(', '))}</td><td>${esc([...x.obs].join(', '))}</td></tr>`).join('')}</table>
+      <div style="margin-top:16px;">${S.verYiqi ? `<button class="inv-btn" onclick="_inv.yiqi(false)">🙈 Ocultar stock de Yiqi</button>` : `<button class="inv-btn" onclick="_inv.yiqi(true)">👁 Mostrar diferencias con Yiqi</button> <small style="color:var(--text3)">Mejor cuando terminen de contar, para no guiarse por el número de Yiqi.</small>`}</div>
+      ${difHtml}`;
+    if (S._focoRes) { const i = $('inv-qres'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } S._focoRes = false; }
+  }
+
+  function pintar(){ if (!$('inv-root').classList.contains('abierto')) return; pintarHead(); if (S.tab === 'resumen') pintarResumen(); else pintarContar(); }
+
+  // ── Excel ──
+  function cargarXLSX(){
+    if (window.XLSX) return Promise.resolve();
+    return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar el generador de Excel')); document.head.appendChild(s); });
+  }
+  async function exportar(){
+    try { await cargarXLSX(); } catch (e) { aviso('⚠ ' + e.message, 'error'); return; }
+    const C = conteosArr(), wb = XLSX.utils.book_new();
+    const nomHoja = s => String(s || 'Sin sector').replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31) || 'Sector';
+    const usados = new Set();
+    sectores().concat([...new Set(C.map(c => c.sector))]).filter((v, i, a) => v && a.indexOf(v) === i).forEach(sec => {
+      const R = C.filter(c => c.sector === sec).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ');
+      const aoa = [['Datos', 'Nombres'], ['Sector', sec], ['Encargado', quien], [], [], ['SKU de artículo', 'Descripción', 'Stock', 'Vencimiento', 'Observaciones']];
+      R.forEach(c => aoa.push([c.sku, c.desc || (catalogoBySku.get(c.sku) || {}).n || '', Number(c.cant) || 0, c.venc || 'No corresponde', c.obs || '']));
+      let n = nomHoja(sec), k = 2; while (usados.has(n)) n = nomHoja(sec).slice(0, 28) + ' ' + (k++); usados.add(n);
+      const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 16 }, { wch: 60 }, { wch: 9 }, { wch: 16 }, { wch: 30 }];
+      XLSX.utils.book_append_sheet(wb, ws, n);
+    });
+    const cons = {}; C.forEach(c => { const x = (cons[c.sku] = cons[c.sku] || { sku: c.sku, desc: c.desc, tot: 0, sec: {}, venc: new Set(), obs: new Set() }); x.tot += Number(c.cant) || 0; x.sec[c.sector] = (x.sec[c.sector] || 0) + (Number(c.cant) || 0); if (c.venc) x.venc.add(c.venc); if (c.obs) x.obs.add(c.obs); });
+    const aC = [['SKU de artículo', 'Descripción', 'Stock total', 'Por sector', 'Vencimiento', 'Observaciones']];
+    Object.values(cons).sort((a, b) => String(a.sku).localeCompare(String(b.sku), 'es', { numeric: true })).forEach(x => aC.push([x.sku, x.desc, x.tot, Object.entries(x.sec).map(([s, n]) => `${s}: ${n}`).join(' · '), [...x.venc].join(', ') || 'No corresponde', [...x.obs].join(', ')]));
+    const wsC = XLSX.utils.aoa_to_sheet(aC); wsC['!cols'] = [{ wch: 16 }, { wch: 60 }, { wch: 11 }, { wch: 30 }, { wch: 18 }, { wch: 30 }];
+    XLSX.utils.book_append_sheet(wb, wsC, 'Consolidado');
+    const aD = [['SKU', 'Descripción', 'Contado', 'Yiqi Local', 'Yiqi Depósito', 'Yiqi total', 'Diferencia']];
+    const vistos = new Set();
+    Object.values(cons).forEach(x => { vistos.add(x.sku); const it = catalogoBySku.get(x.sku); const l = it ? Number(it.d1) || 0 : '', d = it ? Number(it.dc) || 0 : ''; aD.push([x.sku, x.desc, x.tot, l, d, it ? l + d : '', it ? x.tot - (l + d) : '']); });
+    (typeof catalogo !== 'undefined' ? catalogo : []).forEach(it => { if (vistos.has(it.s)) return; const l = Number(it.d1) || 0, d = Number(it.dc) || 0; if (l + d > 0) aD.push([it.s, it.n + ' (no contado)', 0, l, d, l + d, -(l + d)]); });
+    const wsD = XLSX.utils.aoa_to_sheet(aD); wsD['!cols'] = [{ wch: 16 }, { wch: 60 }, { wch: 9 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 11 }];
+    XLSX.utils.book_append_sheet(wb, wsD, 'Diferencias Yiqi');
+    const M = C.filter(c => c.manual);
+    const aM = [['Sector', 'Código', 'Descripción', 'Stock', 'Vencimiento', 'Observaciones', 'Quién']];
+    M.forEach(c => aM.push([c.sector, c.sku, c.desc, Number(c.cant) || 0, c.venc || 'No corresponde', c.obs || '', c.quien || '']));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aM), 'Registro Manual');
+    const nombre = ((S.invs[S.inv] || {}).nombre || 'Inventario').replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g, '');
+    XLSX.writeFile(wb, `${nombre} - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }
+
+  // ── API para los botones ──
+  window._inv = {
+    tab(t){ S.tab = t; pintar(); },
+    q(v){ S.q = v; clearTimeout(S._tq); S._tq = setTimeout(pintarContar, 120); },
+    qRes(v){ S.qRes = v; S._focoRes = true; clearTimeout(S._tr); S._tr = setTimeout(pintarResumen, 150); },
+    setQuien(v){ S.quien = v.trim(); try { localStorage.setItem(LS_QUIEN, S.quien); } catch (e) {} },
+    elegirInv(id){ if (id && id !== S.inv) escucharInv(id); },
+    nuevoInv(){ const n = prompt('Nombre del inventario nuevo (los anteriores quedan guardados):', 'Inventario ' + new Date().getFullYear()); if (n && n.trim()) crearInv(n.trim()); },
+    elegirSector(v){
+      if (v === '__nuevo') {
+        const n = (prompt('Nombre del sector (ej. "I", "Estantería 3", "Depósito"):') || '').trim();
+        if (!n) { pintarHead(); return; }
+        const k = n.replace(/[.#$\[\]\/]/g, '-');
+        db.ref(`${RAIZ}/${S.inv}/meta/sectores/${k}`).set({ creado: Date.now(), por: S.quien || '' }).catch(fallo);
+        v = k;
+      }
+      S.sector = v; try { localStorage.setItem(LS_SECTOR, v); } catch (e) {}
+      S.q = ''; pintar();
+    },
+    ficha(sku){ abrirFicha({ sku }); },
+    manual(){ if (!S.sector) { aviso('Elegí el sector primero', 'warn'); return; } abrirFicha({ manual: true }); },
+    editar(id){ abrirFicha({ id }); },
+    borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
+    mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); i.focus(); },
+    chip(btn, t){ const i = $('inv-f-obs'); let v = i.value.split(/\s*,\s*/).filter(Boolean); if (v.includes(t)) v = v.filter(x => x !== t); else v.push(t); i.value = v.join(', '); btn.classList.toggle('on'); },
+    guardar, cerrarFicha, exportar,
+    yiqi(v){ if (v && !confirm('Esto muestra el stock de Yiqi. Conviene usarlo cuando terminen de contar. ¿Mostrar?')) return; S.verYiqi = v; pintar(); }
+  };
+  window._invAbrir = function(){
+    if (typeof esAdminCatalogo === 'function' && !esAdminCatalogo()) { aviso('Iniciá sesión como administrador para usar Inventario', 'warn'); return; }
+    try { if (typeof _edCatCerrar === 'function') _edCatCerrar(); } catch (e) {}
+    try { if (window._pyq && typeof window._pyq.cerrar === 'function' && document.getElementById('pyq-bd') && document.getElementById('pyq-bd').style.display !== 'none') window._pyq.cerrar(); } catch (e) {}
+    $('inv-root').classList.add('abierto');
+    document.documentElement.style.overflow = 'hidden';
+    iniciar(); pintar();
+  };
+  window._invCerrar = function(){ cerrarFicha(); $('inv-root').classList.remove('abierto'); document.documentElement.style.overflow = ''; };
+  // Esc cierra la ficha
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('inv-ficha-bd')) { e.preventDefault(); e.stopPropagation(); cerrarFicha(); } }, true);
+  // Atajo 5: Inventario. Dentro de Inventario, 1-4 llevan a las otras secciones.
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
+    const el = document.activeElement, tag = (el && el.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
+    const abierto = $('inv-root').classList.contains('abierto');
+    if (e.key === '5' && !abierto) {
+      if (typeof esAdminCatalogo !== 'function' || !esAdminCatalogo()) return;
+      if (document.querySelector('.yqc-bd, #ped-modal-bd, #gcal-backdrop, #pedido-full-backdrop, #presu-backdrop, #zoom-prod-backdrop, #resultados [data-wa-busq], [id^="ed-"][id$="-bd"]')) return;
+      e.preventDefault(); window._invAbrir(); return;
+    }
+    if (abierto && ['1', '2', '3', '4'].includes(e.key) && !document.getElementById('inv-ficha-bd')) window._invCerrar();
+  });
+  // Abrir Envíos (3) con Inventario abierto: se cierra Inventario
+  const _edAbrirOrig = window._edCatAbrir;
+  if (typeof _edAbrirOrig === 'function') window._edCatAbrir = function(){ if ($('inv-root').classList.contains('abierto')) window._invCerrar(); return _edAbrirOrig.apply(this, arguments); };
+})();
+</script>
+
 </body>
 </html>
