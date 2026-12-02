@@ -27564,6 +27564,8 @@ function _edMarcarFiltrosActivos(){
   };
   const col = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 
+  // Columna "Quién · hora" (la misma de la lista del sector): quién lo cargó, cuándo y los ajustes (+ / −)
+  const quienHoraTxt = c => [((c.quien || '') + ' ' + hora(c.ts)).trim(), c.sumas && c.sumas.length ? 'ajustes ' + c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + x.cant) + (x.quien ? ' ' + x.quien : '')).join(', ') : ''].filter(Boolean).join(' · ');
   // Hoja de un sector = "Registro de productos" del año pasado
   function hojaSector(sec, R, tDatos, tReg){
     const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ') || quienAhora();
@@ -27573,7 +27575,7 @@ function _edMarcarFiltrosActivos(){
     x += `<row r="2" ht="22.5" customHeight="1">${cel('A2', 1, 'Sector')}${cel('B2', 4, sec)}${cel('C2', 3)}${cel('D2', 3)}${cel('E2', 3)}</row>`;
     x += `<row r="3" ht="22.5" customHeight="1">${cel('A3', 4, 'Encargado')}${cel('B3', 4, quien)}${cel('C3', 3)}${cel('D3', 3)}${cel('E3', 3)}</row>`;
     x += `<row r="4">${['A', 'B', 'C', 'D', 'E'].map(c => cel(c + '4', 3)).join('')}</row><row r="5">${['A', 'B', 'C', 'D', 'E'].map(c => cel(c + '5', 3)).join('')}</row>`;
-    x += `<row r="6" ht="22.5" customHeight="1">${cel('A6', 5, 'SKU de artículo')}${cel('B6', 5, 'Descripción')}${cel('C6', 5, 'Stock')}${cel('D6', 5, 'Vencimiento')}${cel('E6', 5, 'Observaciones')}${cel('F6', 6, 'Columna 1')}</row>`;
+    x += `<row r="6" ht="22.5" customHeight="1">${cel('A6', 5, 'SKU de artículo')}${cel('B6', 5, 'Descripción')}${cel('C6', 5, 'Stock')}${cel('D6', 5, 'Vencimiento')}${cel('E6', 5, 'Observaciones')}${cel('F6', 6, 'Quién · hora')}</row>`;
     for (let r = 7; r <= fin; r++) {
       const c = R[r - 7];
       const f = `IF(ISBLANK(A${r}),&quot;&quot;,VLOOKUP(A${r},SKU!$A$1:$Z$1000705,2,FALSE))`;
@@ -27584,17 +27586,17 @@ function _edMarcarFiltrosActivos(){
         + (c ? cel('C' + r, 12, Number(c.cant) || 0) : cel('C' + r, 12))
         + cel('D' + r, 13, c ? (c.venc || 'No corresponde') : '')
         + cel('E' + r, 16, c ? (c.obs || '') : '')
-        + cel('F' + r, 15) + '</row>';
+        + cel('F' + r, 15, c ? quienHoraTxt(c) : '') + '</row>';
     }
     const ws = HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><dimension ref="A1:F${fin}"/>`
       + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/><selection activeCell="A7" sqref="A7" pane="bottomLeft"/></sheetView></sheetViews>`
       + `<sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/>`
-      + `<cols><col customWidth="1" min="1" max="1" width="17.63"/><col customWidth="1" min="2" max="2" width="52"/><col customWidth="1" min="3" max="3" width="15.13"/><col customWidth="1" min="4" max="4" width="25.13"/><col customWidth="1" min="5" max="5" width="20.13"/><col customWidth="1" min="6" max="6" width="13.5"/></cols>`
+      + `<cols><col customWidth="1" min="1" max="1" width="17.63"/><col customWidth="1" min="2" max="2" width="52"/><col customWidth="1" min="3" max="3" width="15.13"/><col customWidth="1" min="4" max="4" width="25.13"/><col customWidth="1" min="5" max="5" width="20.13"/><col customWidth="1" min="6" max="6" width="40"/></cols>`
       + `<sheetData>${x}</sheetData>`
       + `<dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="D7:D${fin}"><formula1>&quot;${VENC_LISTA}&quot;</formula1></dataValidation></dataValidations>`
       + `<tableParts count="2"><tablePart r:id="rId1"/><tablePart r:id="rId2"/></tableParts></worksheet>`;
     const t1 = HEAD + `<table ${NS.split(' ')[0]} id="${tDatos}" name="Datos${tDatos > 1 ? '_' + tDatos : ''}" displayName="Datos${tDatos > 1 ? '_' + tDatos : ''}" ref="A1:B3"><tableColumns count="2"><tableColumn id="1" name="Datos"/><tableColumn id="2" name="Nombres"/></tableColumns><tableStyleInfo name="Registro de productos-style" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
-    const t2 = HEAD + `<table ${NS.split(' ')[0]} id="${tReg}" name="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" displayName="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" ref="A6:F${fin}"><tableColumns count="6"><tableColumn id="1" name="SKU de artículo"/><tableColumn id="2" name="Descripción"/><tableColumn id="3" name="Stock"/><tableColumn id="4" name="Vencimiento"/><tableColumn id="5" name="Observaciones"/><tableColumn id="6" name="Columna 1"/></tableColumns><tableStyleInfo name="Registro de productos-style 2" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
+    const t2 = HEAD + `<table ${NS.split(' ')[0]} id="${tReg}" name="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" displayName="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" ref="A6:F${fin}"><tableColumns count="6"><tableColumn id="1" name="SKU de artículo"/><tableColumn id="2" name="Descripción"/><tableColumn id="3" name="Stock"/><tableColumn id="4" name="Vencimiento"/><tableColumn id="5" name="Observaciones"/><tableColumn id="6" name="Quién · hora"/></tableColumns><tableStyleInfo name="Registro de productos-style 2" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
     return { ws, tablas: [t1, t2] };
   }
   // Hoja SKU = lista de SKU y Nombre (la usa la fórmula de Descripción)
