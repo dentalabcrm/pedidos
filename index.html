@@ -6654,7 +6654,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
     let medioPagoBadge2 = medioPagoBadge;
     if (_adminVistaPrecio !== 'normal' && _pedidoFullMostrarTipoLista && esAdminCatalogo()) {
       medioPagoBadge2 = `<span class="ci-medio-pago medio-lista">🏷 Precio ${_tipoListaNombre()}</span>`;
-      medioPagoDetalle = `<div class="ci-medio-pago-detalle">Lista ${_tipoListaNombre()}</div>`;
+      medioPagoDetalle = '';
     }
     return `
       <div style="display:flex;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--border);">
@@ -7298,8 +7298,6 @@ window.descargarPedidoPDFConFotos = async () => {
       if (mostrarTipoLista) {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(124, 58, 237);
         doc.text('Precio ' + _tipoListaNombre(), textX, y + offsetY + 13.5);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(130, 140, 160);
-        doc.text('Lista ' + _tipoListaNombre(), textX, y + offsetY + 17.5);
       }
       if (mostrarMedioPago) {
         if (listaActiva === 'p1') {
