@@ -27271,7 +27271,7 @@ function _edMarcarFiltrosActivos(){
   function filaConteo(c, conFoto){
     const it = catalogoBySku.get(c.sku);
     return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
-      <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}</small></div>
+      <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? ' · <b style="color:#059669">sumado ' + c.sumas.map(x => '+' + esc(x.cant) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ') + '</b>' : ''}</small></div>
       <span class="c">${esc(c.cant)}</span>
       <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
       <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></div>`;
@@ -27326,7 +27326,12 @@ function _edMarcarFiltrosActivos(){
     const sku = ed ? ed.sku : (opt.sku || '');
     const it = sku ? catalogoBySku.get(sku) : null;
     const manual = opt.manual || (ed && ed.manual);
-    const previos = !opt.id && sku ? delSector(sku) : [];
+    const previos = !opt.id && sku ? delSector(sku).sort((a, b) => (b.ts || 0) - (a.ts || 0)) : [];
+    // Si ya está contado en este sector: por defecto lo que encontrás se SUMA al renglón ya cargado
+    // (el más reciente). También se puede cargar como otro renglón aparte (otro lote / otro vencimiento).
+    const dest = previos[0] || null;
+    const totPrev = previos.reduce((a, c) => a + (Number(c.cant) || 0), 0);
+    const base = ed || dest; // de dónde salen vencimiento y observaciones ya elegidos
     const bd = document.createElement('div'); bd.id = 'inv-ficha-bd';
     bd.innerHTML = `<div id="inv-ficha">
       ${it && it.img ? `<img src="${foto(it, 500)}" alt="" onerror="_inv.fotoError(this)">` : ''}
@@ -27336,15 +27341,23 @@ function _edMarcarFiltrosActivos(){
       : `<div style="font-size:12px;font-weight:800;color:#0284c7;font-family:'DM Mono',monospace;margin-top:8px;">${esc(sku)}</div>
          <div style="font-size:16px;font-weight:800;line-height:1.3;">${esc(it ? it.n : (ed && ed.desc) || sku)}</div>`}
       <div style="font-size:12px;color:var(--text3);margin-top:4px;">Sector <b>${esc(ed ? ed.sector : S.sector)}</b>${ed ? ' · editando lo que cargó ' + esc(ed.quien || '') : ''}</div>
-      ${previos.length ? `<div class="inv-aviso" style="margin-top:8px;">Ya cargado en este sector: ${previos.map(c => `<b>${esc(c.cant)}</b>${c.venc ? ' (vence ' + esc(c.venc) + ')' : ''}`).join(' + ')}. Lo que cargues ahora se <b>suma</b> como otro renglón (por ej. otro lote). Para corregir, usá ✏️ en la lista.</div>` : ''}
-      <label class="inv-lbl">CANTIDAD</label>
-      <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" data-nav type="number" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0"><button type="button" onclick="_inv.mas(1)">+</button></div>
+      ${dest ? `<div class="inv-aviso" style="margin-top:8px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
+          Ya contado en este sector: <b style="font-size:16px;">${totPrev}</b>
+          <small>(${previos.map(c => `${esc(c.cant)}${c.venc ? ' · ' + esc(c.venc) : ''}${c.quien ? ' · ' + esc(c.quien) : ''} ${hora(c.ts)}`).join(' + ')})</small>
+          <div class="inv-chips" style="margin:8px 0 0;">
+            <button type="button" id="inv-modo-sumar" class="on" onclick="_inv.modo('sumar')">➕ Sumar a lo ya contado</button>
+            <button type="button" id="inv-modo-aparte" onclick="_inv.modo('aparte')">Otro lote aparte</button>
+          </div></div>
+        <input type="hidden" id="inv-f-modo" value="sumar"><input type="hidden" id="inv-f-dest" value="${esc(dest.id)}"><input type="hidden" id="inv-f-prev" value="${Number(dest.cant) || 0}">` : ''}
+      <label class="inv-lbl" id="inv-f-lblcant">${dest ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : 'CANTIDAD'}</label>
+      <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" data-nav type="number" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0" oninput="_inv.totSuma()"><button type="button" onclick="_inv.mas(1)">+</button></div>
+      ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0}${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(en el renglón más reciente; en el sector quedaría ${totPrev})</small>` : ''}</div>` : ''}
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
-      <input type="hidden" id="inv-f-venc" value="${esc(ed ? ed.venc || '' : '')}">
-      <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(ed && ed.venc && !VENC_OPC.includes(ed.venc) ? [ed.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${(ed && ed.venc ? ed.venc : '') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
+      <input type="hidden" id="inv-f-venc" value="${esc(base ? base.venc || '' : '')}">
+      <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${(base && base.venc ? base.venc : '') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
       <label class="inv-lbl">OBSERVACIONES (opcional)</label>
-      <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${ed && (ed.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
-      <input id="inv-f-obs" data-nav class="inv-in" value="${esc(ed ? ed.obs || '' : '')}" placeholder="Algo para aclarar">
+      <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${base && (base.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
+      <input id="inv-f-obs" data-nav class="inv-in" value="${esc(base ? base.obs || '' : '')}" placeholder="Algo para aclarar">
       <input type="hidden" id="inv-f-id" value="${esc(opt.id || '')}"><input type="hidden" id="inv-f-skufijo" value="${esc(manual ? '' : sku)}">
       <div style="display:flex;gap:8px;margin-top:14px;">
         <button class="inv-btn" style="flex:1;padding:12px;" onclick="_inv.cerrarFicha()">Cancelar</button>
@@ -27426,6 +27439,16 @@ function _edMarcarFiltrosActivos(){
     if (!sku && !desc) { aviso('Poné el código o la descripción', 'warn'); return; }
     const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), manual: manual && !it };
     let pr;
+    const modo = $('inv-f-modo') ? $('inv-f-modo').value : '';
+    const destId = $('inv-f-dest') ? $('inv-f-dest').value : '';
+    if (!id && modo === 'sumar' && destId && S.conteos[destId]) {
+      const prev = Number(S.conteos[destId].cant) || 0, suma = Number(cantTxt);
+      const sumas = (S.conteos[destId].sumas || []).concat([{ cant: suma, quien: quienAhora(), ts: Date.now() }]);
+      db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, venc: obj.venc, obs: obj.obs, sumas, editadoPor: quienAhora(), editado: Date.now() })
+        .then(() => aviso(`✓ ${prev} + ${suma} = ${prev + suma} × ${desc || obj.sku}`)).catch(fallo);
+      S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
+      return;
+    }
     if (id) { obj.editadoPor = quienAhora(); obj.editado = Date.now(); pr = db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).update(obj); }
     else { Object.assign(obj, { sector: S.sector, quien: quienAhora(), ts: Date.now() }); pr = db.ref(`${RAIZ}/${S.inv}/conteos`).push(obj); }
     pr.then(() => aviso(`✓ ${obj.cant} × ${desc || obj.sku}`)).catch(fallo);
@@ -27731,8 +27754,20 @@ function _edMarcarFiltrosActivos(){
     manual(){ if (!S.sector) { aviso('Elegí el sector primero', 'warn'); return; } abrirFicha({ manual: true }); },
     editar(id){ abrirFicha({ id }); },
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
-    mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); i.focus(); },
+    mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); i.focus(); _inv.totSuma(); },
     teclaQ,
+    modo(m){
+      const i = $('inv-f-modo'); if (!i) return; i.value = m;
+      $('inv-modo-sumar').classList.toggle('on', m === 'sumar'); $('inv-modo-aparte').classList.toggle('on', m === 'aparte');
+      $('inv-f-lblcant').textContent = m === 'sumar' ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : 'CANTIDAD (renglón aparte)';
+      const t = $('inv-f-tot'); if (t) t.style.display = m === 'sumar' ? '' : 'none';
+      const c = $('inv-f-cant'); if (c) c.focus();
+    },
+    totSuma(){
+      const t = $('inv-f-tot'), p = $('inv-f-prev'); if (!t || !p) return;
+      const prev = Number(p.value) || 0, n = Number($('inv-f-cant').value) || 0;
+      t.firstChild.textContent = n ? `Total: ${prev} + ${n} = ${prev + n}` : `Total: ${prev}`;
+    },
     // Google frena las miniaturas de Drive cuando se piden muchas juntas: se reintenta varias
     // veces con espera creciente (igual que en el catálogo) antes de mostrar el dientito.
     fotoError(img){
