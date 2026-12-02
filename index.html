@@ -662,6 +662,9 @@
   .ci-medio-pago.medio-contado{background:#0ea96814;color:var(--green);}
   .ci-medio-pago.medio-tarjeta{background:#0284c714;color:var(--blue);}
   .ci-medio-pago.medio-lista{background:#7c3aed14;color:#7c3aed;}
+  /* Ventana de un producto: la casilla "mostrar" aparece solo al pasar el mouse */
+  .zoom-tl-wrap .zoom-tl-chk{ opacity:0; transition:opacity .15s; }
+  .zoom-tl-wrap:hover .zoom-tl-chk, .zoom-tl-wrap .zoom-tl-chk:focus-within{ opacity:1; }
   .ci-medio-pago-detalle{font-size:11px;font-weight:600;color:var(--text2);margin-top:2px;}
   .ci-top{display:flex;align-items:center;gap:10px;flex:1;min-width:0;}
   .ci-bottom{display:flex;align-items:center;gap:10px;flex-shrink:0;}
@@ -2510,9 +2513,9 @@ window.abrirZoomProducto = (sku) => {
           <div>
             <div style="font-size:26px;font-weight:800;color:#0f172a;">${it.cp ? '<span style="font-size:12px;color:#8592a6;font-style:italic;font-weight:500;">Consultar precio</span>' : fmtMoney(precio)}</div>
             ${(!it.cp && listaActiva === 'p1' && _adminVistaPrecio === 'normal') ? `<div style="font-size:11px;font-weight:700;color:#0ea968;margin-top:4px;">✓ Precios ya con 10% off</div>` : ''}
-            ${(!it.cp && _adminVistaPrecio !== 'normal' && esAdminCatalogo()) ? `<div style="display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap;">
+            ${(!it.cp && _adminVistaPrecio !== 'normal' && esAdminCatalogo()) ? `<div class="zoom-tl-wrap" style="display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap;min-height:20px;min-width:170px;">
               <span id="zoom-tipo-lista" class="ci-medio-pago medio-lista" style="font-size:11px;${_pedidoFullMostrarTipoLista ? '' : 'display:none;'}">🏷 Precio ${_tipoListaNombre()}</span>
-              <label title="Mostrar u ocultar 'Precio ${_tipoListaNombre()}' (también en la imagen que se copia o se recorta)" style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#8592a6;cursor:pointer;">
+              <label class="zoom-tl-chk" title="Mostrar u ocultar 'Precio ${_tipoListaNombre()}' (también en la imagen que se copia o se recorta)" style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#8592a6;cursor:pointer;">
                 <input type="checkbox" ${_pedidoFullMostrarTipoLista ? 'checked' : ''} onclick="event.stopPropagation()" onchange="_pedidoFullMostrarTipoLista=this.checked; const z=document.getElementById('zoom-tipo-lista'); if(z) z.style.display=this.checked?'':'none';" style="width:12px;height:12px;cursor:pointer;">mostrar</label>
             </div>` : ''}
             ${(!it.cp && _adminVistaPrecio === 'normal') ? `<div style="font-size:12px;font-weight:600;color:var(--text2);margin-top:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -18675,7 +18678,7 @@ var _edPendingWrites = 0, _edFirebaseReady = false, _edLastSaveHash = '', _edLas
 var ADMIN_USER = 'Juan Martin Gaffuri';
 var AUTH_USERS = {
   'Juan Martin Gaffuri': { role: 'admin' }, 'Federico Silva': { role: 'user' }, 'Arol Wittendorfer': { role: 'user' },
-  'Esteban': { role: 'repartidor' }, 'Mayuri': { role: 'repartidor' }, 'Dentalab Repartos': { role: 'repartidor' }, 'Logistica Muñoz': { role: 'repartidor' }
+  'Esteban': { role: 'repartidor' }, 'Mayuri': { role: 'repartidor' }, 'Dentalab Repartos': { role: 'repartidor' }, 'Logistica Muñoz': { role: 'repartidor' }, 'Eduardo Lacarra': { role: 'repartidor' }
 };
 var authCurrentUser = { name: 'Juan Martin Gaffuri', role: 'admin' };
 function getTabsForUser(){ return ['envios-dentalab']; }
@@ -19232,7 +19235,7 @@ let _edGruposColapsados = {}; // { reprtId: true/false }
 
 function _edEsRepartidorPersonal() {
   const nombre = authCurrentUser?.name || '';
-  return ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(nombre);
+  return ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(nombre);
 }
 
 function _edCollapsedLocalKey() {
@@ -19588,7 +19591,7 @@ fbListen(ED_FB_PATH, data => {
 
   // Detectar si un repartidor o Deposito Central marcó no_entregado → mostrar modal de reprogramar al resto (solo admins/logística)
   const _nombreLocal = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  const _esRepLocal  = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_nombreLocal);
+  const _esRepLocal  = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_nombreLocal);
   const _esDepLocal  = _nombreLocal === 'Deposito Central';
   if (!_esRepLocal && !_esDepLocal) {
     incoming.forEach(envioNuevo => {
@@ -19599,7 +19602,7 @@ fbListen(ED_FB_PATH, data => {
         s.estado === 'no_entregado' &&
         !s.esReprogramado &&
         (
-          ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(s.autor || '') ||
+          ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(s.autor || '') ||
           s.autor === 'Deposito Central'
         ) &&
         !_logViejo.some(v => v.ts === s.ts)
@@ -19734,7 +19737,7 @@ function edGetRol() {
   // Deposito Central ve todos los envíos (sin filtro de fecha ni repartidor)
   if (name === 'Deposito Central') return 'logistica';
   // Repartidores conocidos por nombre fijo (no dependen de _edRepartidores)
-  if (['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(name)) return 'repartidor';
+  if (['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(name)) return 'repartidor';
   // Check if user is a repartidor — by username OR by nombre (fallback for old records without username)
   const reprt = _edRepartidores.find(r => r.username === name || r.nombre === name);
   if (reprt) return 'repartidor';
@@ -19772,7 +19775,7 @@ let _edMobileModeOverride = false;
 function edDetectarMobile() {
   // Forzar vista mobile para repartidores específicos y Deposito Central
   const _userName = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  if (['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userName)) return true;
+  if (['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userName)) return true;
   return window.innerWidth <= 640;
 }
 
@@ -19846,7 +19849,7 @@ function renderEnviosDentalabPanel() {
 function _edRecrearBotonesFlotantes() {
   // Solo para admin/logística, no para repartidores ni Deposito Central
   const _userName = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  const _excluidos = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz','Deposito Central'];
+  const _excluidos = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra','Deposito Central'];
   if (_excluidos.includes(_userName) || edGetRol() === 'repartidor') return;
 
   // Eliminar botones flotantes existentes para evitar duplicados
@@ -20173,7 +20176,7 @@ function edRenderCardMobile(e, color) {
   const canEdit = edCanEdit();
   const ED_ESTADOS_REPARTIDOR = ['en_camino','entregado','no_entregado','no_responde'];
   const _userName = (typeof authCurrentUser !== 'undefined' && authCurrentUser && authCurrentUser.name) || '';
-  const _esRepNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userName);
+  const _esRepNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userName);
 
   // Badge de estado
   const badgeHtml = est
@@ -20231,7 +20234,7 @@ function edRenderCardMobile(e, color) {
   var _logEstadosMob = (e.estadoLog || []).map(function(s){ return s.estado; });
   var _esEnviosDentalabMob = !e.transporte || /envíos?\s*dentalab/i.test(e.transporte || '');
   var _userNameMob = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  var _esRepartidorPrincipalMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userNameMob);
+  var _esRepartidorPrincipalMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userNameMob);
   var _esDepositoCentralMob = _userNameMob === 'Deposito Central';
   // Estados que NO pueden repetirse para cobro Transferencia/Link (ni repartidores ni admins)
   var _esTransferenciaMob = e.cobro === 'transferencia' || e.cobro === 'solo_entregar';
@@ -20446,7 +20449,7 @@ function edRenderCardMobile(e, color) {
   var pagoEnvioHtml = '';
   if (e.transporte && e.transporte !== 'Envíos Dentalab' && e.transporte !== 'OCA') {
     var _curPagoMob = e.pagoEnvio || _edDefaultPagoEnvio(e.transporte);
-    var _repBloqMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'];
+    var _repBloqMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
     var _esRepBloqMob = _repBloqMob.includes((typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '') || edEsSoloLectura();
     var _pagoLabelMob = _curPagoMob === 'origen' ? '🚚 Pago en origen' : _curPagoMob === 'destino' ? '🏠 Pago en destino' : '⚠ ¿Pago en destino o en origen?';
     if (_esRepBloqMob) {
@@ -20465,7 +20468,7 @@ function edRenderCardMobile(e, color) {
   var tipoEntregaHtml = '';
   if (e.transporte && e.transporte !== 'Envíos Dentalab') {
     var _curTEMob = e.tipoEntrega || '';
-    var _repBloqTEMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'];
+    var _repBloqTEMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
     var _esRepBloqTEMob = _repBloqTEMob.includes((typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '') || edEsSoloLectura();
     var _teLabelMob = _curTEMob === 'sucursal' ? '🏢 A sucursal' : _curTEMob === 'domicilio' ? '🏠 A domicilio' : '⚠ ¿A domicilio o a sucursal?';
     if (_esRepBloqTEMob) {
@@ -20570,7 +20573,7 @@ function edRenderListaMobile(contenidoEl) {
   const userName = authCurrentUser?.name || '';
   const busq = (_edFiltros.busqueda || '').toLowerCase().trim();
   const hoyStr = new Date().toISOString().slice(0, 10);
-  const _esRepartidorNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(userName);
+  const _esRepartidorNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(userName);
   const _esDepositoCentral = userName === 'Deposito Central';
 
   // Para repartidores conocidos: buscar su id en _edRepartidores O inferirlo desde los propios envíos
@@ -20628,7 +20631,7 @@ function edRenderListaMobile(contenidoEl) {
   });
 
   if (!busq && !_edManualOrder.length) {
-    const REPS = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'];
+    const REPS = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
     const repCount = {};
     envios.forEach(e => {
       const rep = _edRepartidores.find(r => r.id === e.repartidorId);
@@ -20681,7 +20684,7 @@ function edRenderListaMobile(contenidoEl) {
     const bN = (_edRepartidores.find(r => r.id === bId)?.nombre || '');
     return aN.localeCompare(bN, 'es');
   });
-  const _esRepMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(authCurrentUser?.name || '');
+  const _esRepMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(authCurrentUser?.name || '');
 
   gruposOrdenados.forEach(([reprtId, items]) => {
     const reprt = _edRepartidores.find(r => r.id === reprtId);
@@ -20759,7 +20762,7 @@ function edRenderLista() {
   const userName = authCurrentUser?.name || '';
   const busq = (_edFiltros.busqueda || '').toLowerCase().trim();
   const hoyStr = new Date().toISOString().slice(0, 10);
-  const _esRepartidorNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(userName);
+  const _esRepartidorNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(userName);
   const _esDepositoCentralD = userName === 'Deposito Central';
 
   // Para repartidores conocidos: resolver su id sin depender de que _edRepartidores esté cargado
@@ -20822,7 +20825,7 @@ function edRenderLista() {
 
   // Ordenar: 1) repartidor con más envíos primero, 2) fecha (más nueva primero), 3) listo para enviar, 4) transporte, 5) más estados
   if (!busq && !_edManualOrder.length) {
-    const REPS2 = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'];
+    const REPS2 = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
     const repCount2 = {};
     envios.forEach(e => {
       const rep = _edRepartidores.find(r => r.id === e.repartidorId);
@@ -21089,7 +21092,7 @@ function edRenderCard(e, color) {
   // Opciones de estado según usuario
   const ED_ESTADOS_REPARTIDOR = ['en_camino', 'entregado', 'no_entregado', 'no_responde'];
   const _userName = authCurrentUser?.name || '';
-  const _esRepartidor  = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userName);
+  const _esRepartidor  = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userName);
   const _esDeposito    = _userName === 'Deposito Central';
   const _esAdmin       = !_esRepartidor && !_esDeposito; // Martín, Federico, Arol, etc.
   // "Entregado" y "No entregado" solo le corresponden a Depósito Central y a los repartidores.
@@ -21157,7 +21160,7 @@ function edRenderCard(e, color) {
     .map(s => s.estado);
   const _esEnviosDentalab = !e.transporte || /envíos?\s*dentalab/i.test(e.transporte || '');
   const _userNameCard = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  const _esRepartidorPrincipal = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userNameCard);
+  const _esRepartidorPrincipal = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userNameCard);
   // Estados que NO pueden repetirse para cobro Transferencia/Link (y solo_entregar post-conversión)
   const _esTransferencia = e.cobro === 'transferencia' || e.cobro === 'solo_entregar';
   const _estadosNoRepTransf = ['facturado','pago_acreditado','guia_enviada','entregado'];
@@ -21286,9 +21289,9 @@ function edRenderCard(e, color) {
             <div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px;">📍 ${e.direccion ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.direccion)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:inherit;text-decoration:none;width:fit-content;">${escHtml(e.direccion)}</a>` : ''}</div>
             <div style="display:flex;flex-direction:column;gap:3px;margin-top:1px;">
               ${e.horario ? `<span style="font-size:12px;font-weight:600;color:var(--text);">🕐 ${escHtml(e.horario)}</span>` : ''}
-              ${e.transporte && !(e.transporte === 'Envíos Dentalab' && ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(authCurrentUser?.name||'')) ? `<span style="font-size:12px;font-weight:600;color:var(--text);">🚛 ${escHtml(e.transporte)}</span>` : ''}
+              ${e.transporte && !(e.transporte === 'Envíos Dentalab' && ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(authCurrentUser?.name||'')) ? `<span style="font-size:12px;font-weight:600;color:var(--text);">🚛 ${escHtml(e.transporte)}</span>` : ''}
               ${(e.transporte && e.transporte !== 'Envíos Dentalab' && e.transporte !== 'OCA') ? (() => {
-                const _repBloq = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'];
+                const _repBloq = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
                 const _esRepBloq = _repBloq.includes(authCurrentUser?.name||'') || edEsSoloLectura();
                 const _curPago = e.pagoEnvio || _edDefaultPagoEnvio(e.transporte);
                 const _pagoLabel = _curPago === 'origen' ? '🚚 Pago en origen' : _curPago === 'destino' ? '🏠 Pago en destino' : '⚠ ¿Pago en destino o en origen?';
@@ -21297,7 +21300,7 @@ function edRenderCard(e, color) {
                   : `<select onchange="(function(v){const idx=_edEnvios.findIndex(x=>x.id==='${e.id}');if(idx<0)return;const _autor=authCurrentUser?.name||'';const _label=v==='origen'?'Pago en origen':'Pago en destino';_edEnvios[idx].pagoEnvio=v;_edEnvios[idx].updatedAt=Date.now();if(!_edEnvios[idx].estadoLog)_edEnvios[idx].estadoLog=[];_edEnvios[idx].estadoLog.push({estado:'pago_envio_edit',label:_label+' (flete)',icon:'💳',ts:Date.now(),autor:_autor,esNotaEdicion:true});edSaveEnvioById('${e.id}');edRenderLista();})(this.value)" onclick="event.stopPropagation()" style="font-size:11px;font-weight:600;padding:2px 6px;background:${_curPago?'var(--surface2)':'rgba(245,158,11,.15)'};border:1px solid ${_curPago?'var(--border2)':'rgba(245,158,11,.5)'};border-radius:6px;color:${_curPago?'var(--text)':'#f59e0b'};cursor:pointer;outline:none;"><option value="" disabled ${!_curPago?'selected':''}>¿Pago en destino o en origen? Elegí</option><option value="origen" ${_curPago==='origen'?'selected':''}>🚚 Pago en origen</option><option value="destino" ${_curPago==='destino'?'selected':''}>🏠 Pago en destino</option></select>`;
               })() : ''}
               ${(e.transporte && e.transporte !== 'Envíos Dentalab') ? (() => {
-                const _repBloqTE = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'];
+                const _repBloqTE = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
                 const _esRepBloqTE = _repBloqTE.includes(authCurrentUser?.name||'') || edEsSoloLectura();
                 const _curTE = e.tipoEntrega || '';
                 const _teLabel = _curTE === 'sucursal' ? '🏢 A sucursal' : _curTE === 'domicilio' ? '🏠 A domicilio' : '⚠ ¿A domicilio o a sucursal?';
@@ -21401,7 +21404,7 @@ function edRenderCard(e, color) {
           ${e.estado === 'entregado' && e.entregadoAt ? `<span class="ed-entregado-time">✅ ${new Date(e.entregadoAt).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</span>` : ''}
           ${e.estadoLog?.length ? (() => {
             const _userName = authCurrentUser?.name || '';
-            const _esRepNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userName);
+            const _esRepNombre = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userName);
             const logsVisibles = _esRepNombre
               ? e.estadoLog.filter(s => s.autor === _userName)
               : e.estadoLog;
@@ -21494,7 +21497,7 @@ function edRenderCard(e, color) {
         // Central — ambos son responsables de pasarle la info actualizada a quien reparte.
         if (!e._alertasRepartidor || !e._alertasRepartidor.length) return '';
         const _userNameAl = authCurrentUser?.name || '';
-        const _esRepAl = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userNameAl);
+        const _esRepAl = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userNameAl);
         const _veComoResponsable = _esRepAl || _userNameAl === 'Deposito Central';
         const campos = [...new Set(e._alertasRepartidor.map(a => a.icono + ' ' + a.label))].join(' · ');
         const _hayPendiente = e._alertasRepartidor.some(a => !a.vistoPor);
@@ -21533,7 +21536,7 @@ function edRenderCard(e, color) {
         }
         return '';
       })()}
-      ${e.vendedor && !['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(authCurrentUser?.name||'') ? `<div style="font-size:11px;color:var(--text);padding:6px 0 2px;border-top:1px solid var(--border2);margin-top:6px;">🧑‍💼 <span style="font-weight:600;color:var(--text);">Vendedor:</span> ${escHtml(e.vendedor)}</div>` : ''}
+      ${e.vendedor && !['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(authCurrentUser?.name||'') ? `<div style="font-size:11px;color:var(--text);padding:6px 0 2px;border-top:1px solid var(--border2);margin-top:6px;">🧑‍💼 <span style="font-weight:600;color:var(--text);">Vendedor:</span> ${escHtml(e.vendedor)}</div>` : ''}
       <div id="ed-costo-wrap-${e.id}" style="display:flex;align-items:center;gap:8px;padding:5px 0 2px;border-top:1px solid var(--border2);margin-top:6px;flex-wrap:wrap;">
         <span style="font-size:11px;color:var(--text);font-weight:600;">📦 Costo del envío:</span>
         ${e.costoEnvio ? `
@@ -24343,7 +24346,7 @@ async function edEjecutarImportGCal(silencioso = false, _desdeOverride = null, _
 
       // Preguntar por envíos recién importados con cobro indefinido
       const _importUser = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-      const _excluidos2 = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz','Deposito Central'];
+      const _excluidos2 = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra','Deposito Central'];
       if (!_excluidos2.includes(_importUser)) {
         const indefinidos = _edEnvios.filter(e =>
           (e.cobro === 'custom' || e.cobro === 'en_espera') &&
@@ -24747,7 +24750,7 @@ edCambiarEstado = function(id, nuevoEstado) {
 
   // Interceptar "No entregado" según usuario
   const _nombreInt = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  const _esRepInt = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_nombreInt);
+  const _esRepInt = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_nombreInt);
   const _esDepInt = _nombreInt === 'Deposito Central';
   if (nuevoEstado === 'no_entregado' && envio) {
     if (!_esRepInt && !_esDepInt) {
@@ -24762,7 +24765,7 @@ edCambiarEstado = function(id, nuevoEstado) {
   // Bloquear estados que ya fueron registrados (no se pueden repetir, excepto repartidores)
   const _ESTADOS_UNICOS = ['facturado','pago_acreditado','en_camino','entregado','no_entregado','no_responde','cancelado','cobrado','guia_enviada'];
   const _userNameVal = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  const _esRepVal = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz'].includes(_userNameVal);
+  const _esRepVal = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(_userNameVal);
   if (!_esRepVal && envio && _ESTADOS_UNICOS.includes(nuevoEstado)) {
     // Para no_entregado: ignorar entradas previas marcadas como esReprogramado (fueron "canceladas" por reprogramación)
     const _yaExiste = (envio.estadoLog || []).some(function(s){
@@ -25974,7 +25977,7 @@ function _edUpdateGuiaBadge() {
   const badge = document.getElementById('ed-guia-badge');
   if (!badge) return;
   const _userName = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  const _excluidos = ['Esteban', 'Mayuri', 'Dentalab Repartos', 'Logistica Muñoz', 'Deposito Central', 'Alex Samandjian'];
+  const _excluidos = ['Esteban', 'Mayuri', 'Dentalab Repartos', 'Logistica Muñoz', 'Eduardo Lacarra', 'Deposito Central', 'Alex Samandjian'];
   if (_excluidos.includes(_userName) || edGetRol() === 'repartidor') { badge.style.display = 'none'; return; }
   const hoy = new Date().toISOString().slice(0, 10);
   const pendientes = _edEnviosParaGuia(hoy);
@@ -26050,7 +26053,7 @@ function _mostrarFloatGuiaPendiente(pendientes, idx, manual) {
 function edCheckGuiaPendiente() {
   // Solo admin y logística, no repartidores ni Deposito Central
   const _userName = (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '';
-  const _excluidos = ['Esteban', 'Mayuri', 'Dentalab Repartos', 'Logistica Muñoz', 'Deposito Central', 'Alex Samandjian'];
+  const _excluidos = ['Esteban', 'Mayuri', 'Dentalab Repartos', 'Logistica Muñoz', 'Eduardo Lacarra', 'Deposito Central', 'Alex Samandjian'];
   if (_excluidos.includes(_userName) || edGetRol() === 'repartidor') { _edUpdateGuiaBadge(); return; }
 
   const hoy = new Date().toISOString().slice(0, 10);
