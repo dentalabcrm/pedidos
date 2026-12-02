@@ -27122,6 +27122,7 @@ function _edMarcarFiltrosActivos(){
   .inv-tabla{ width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; font-size:12.5px; }
   .inv-tabla th{ text-align:left; background:var(--panel2); padding:7px 9px; font-size:11.5px; color:var(--text2); }
   .inv-tabla td{ padding:6px 9px; border-top:1px solid var(--border); vertical-align:top; }
+  .inv-tabla-sec td{ vertical-align:middle; }
   .inv-tabla td.num, .inv-tabla th.num{ text-align:right; white-space:nowrap; }
   .inv-kpis{ display:flex; flex-wrap:wrap; gap:10px; }
   .inv-kpi{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px 14px; min-width:130px; }
@@ -27268,6 +27269,24 @@ function _edMarcarFiltrosActivos(){
       <span class="s">${esc(it.s)}</span><span class="n">${esc(it.n)}</span>
       ${otros ? `<span class="o">También en ${esc(otros)}</span>` : ''}</div>`;
   }
+  // Lista del sector en columnas (como en Resumen): Foto · SKU · Producto · Vencimiento · Obs. · Quién · Total
+  function tablaConteos(L){
+    return `<div style="overflow-x:auto;"><table class="inv-tabla inv-tabla-sec">
+      <tr><th style="width:56px">Foto</th><th>SKU</th><th>Producto</th><th>Vencimiento</th><th>Obs.</th><th>Quién · hora</th><th class="num">Total</th><th></th></tr>
+      ${L.map(c => {
+        const it = catalogoBySku.get(c.sku);
+        return `<tr>
+          <td>${it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;display:block;">` : `<span style="font-size:22px;">🦷</span>`}</td>
+          <td style="white-space:nowrap;font-family:'DM Mono',monospace;font-weight:700;color:#0284c7;">${esc(c.sku)}${c.manual ? ' <small style="color:var(--text3);font-family:inherit;">manual</small>' : ''}</td>
+          <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
+          <td style="white-space:nowrap;">${esc(c.venc || '')}</td>
+          <td>${esc(c.obs || '')}</td>
+          <td style="white-space:nowrap;color:var(--text3);">${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? `<br><b style="color:#059669">sumado ${c.sumas.map(x => '+' + esc(x.cant) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ')}</b>` : ''}</td>
+          <td class="num" style="font-size:16px;font-weight:800;">${esc(c.cant)}</td>
+          <td style="white-space:nowrap;text-align:right;"><button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button> <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></td>
+        </tr>`;
+      }).join('')}</table></div>`;
+  }
   function filaConteo(c, conFoto){
     const it = catalogoBySku.get(c.sku);
     return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
@@ -27312,7 +27331,7 @@ function _edMarcarFiltrosActivos(){
     }
     const ult = conteosArr().filter(c => c.sector === S.sector).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     box.innerHTML = `<div class="inv-tit">Sector ${esc(S.sector)} · ${ult.length} renglón${ult.length !== 1 ? 'es' : ''} · ${new Set(ult.map(c => c.sku)).size} productos · ${ult.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades</div>
-      ${ult.length ? `<div class="inv-lista">${ult.slice(0, 200).map(c => filaConteo(c, true)).join('')}</div>` : `<div style="color:var(--text3);font-size:13px;">Todavía no hay nada contado en este sector.</div>`}`;
+      ${ult.length ? tablaConteos(ult.slice(0, 300)) : `<div style="color:var(--text3);font-size:13px;">Todavía no hay nada contado en este sector.</div>`}`;
   }
 
   // ── Ficha para cargar / editar ──
