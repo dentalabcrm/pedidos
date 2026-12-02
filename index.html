@@ -2510,6 +2510,11 @@ window.abrirZoomProducto = (sku) => {
           <div>
             <div style="font-size:26px;font-weight:800;color:#0f172a;">${it.cp ? '<span style="font-size:12px;color:#8592a6;font-style:italic;font-weight:500;">Consultar precio</span>' : fmtMoney(precio)}</div>
             ${(!it.cp && listaActiva === 'p1' && _adminVistaPrecio === 'normal') ? `<div style="font-size:11px;font-weight:700;color:#0ea968;margin-top:4px;">✓ Precios ya con 10% off</div>` : ''}
+            ${(!it.cp && _adminVistaPrecio !== 'normal' && esAdminCatalogo()) ? `<div style="display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap;">
+              <span id="zoom-tipo-lista" class="ci-medio-pago medio-lista" style="font-size:11px;${_pedidoFullMostrarTipoLista ? '' : 'display:none;'}">🏷 Precio ${_tipoListaNombre()}</span>
+              <label title="Mostrar u ocultar 'Precio ${_tipoListaNombre()}' (también en la imagen que se copia o se recorta)" style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#8592a6;cursor:pointer;">
+                <input type="checkbox" ${_pedidoFullMostrarTipoLista ? 'checked' : ''} onclick="event.stopPropagation()" onchange="_pedidoFullMostrarTipoLista=this.checked; const z=document.getElementById('zoom-tipo-lista'); if(z) z.style.display=this.checked?'':'none';" style="width:12px;height:12px;cursor:pointer;">mostrar</label>
+            </div>` : ''}
             ${(!it.cp && _adminVistaPrecio === 'normal') ? `<div style="font-size:12px;font-weight:600;color:var(--text2);margin-top:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>${listaActiva === 'p1' ? 'Pagando en efectivo, transferencia bancaria o tarjeta de débito' : 'Tarjeta de crédito en 1 pago'} — precio final, IVA incluido</span>
               ${(listaActiva === 'p2' && _adminVistaPrecio === 'normal' && precio && !it.st && _pwHayFinanciamiento()) ? `<button class="prod-cuotas-link" onclick="event.stopPropagation(); abrirCuotasModal(${precio}, '${encodeURIComponent(it.n)}', '${encodeURIComponent(it.g || '')}', '${encodeURIComponent(it.s)}')">💳 Ver cuotas</button>` : ''}
@@ -2751,7 +2756,8 @@ async function _zoomConstruirTarjetaCanvas(it, idxFoto = 0){
   const lineasNotaPago = notaPago ? _wrap(notaPago, '600 12px DM Sans, sans-serif', W - PAD * 2) : [];
   const imgH = imgEl ? W : 0; // la foto se muestra cuadrada (1:1), igual que en el modal
   const mostrarOffBadge = !it.cp && listaActiva === 'p1' && _adminVistaPrecio === 'normal';
-  let alto = imgH + PAD * 1.4 + 16 /*sku*/ + lineasNombre.length * 27 + (it.g ? 20 : 0) + 14 + 40 /*precio*/ + (mostrarOffBadge ? 18 : 0) + (lineasNotaPago.length * 16) + PAD;
+  const mostrarTipoListaZ = !it.cp && _adminVistaPrecio !== 'normal' && esAdminCatalogo() && _pedidoFullMostrarTipoLista;
+  let alto = imgH + PAD * 1.4 + 16 /*sku*/ + lineasNombre.length * 27 + (it.g ? 20 : 0) + 14 + 40 /*precio*/ + (mostrarOffBadge || mostrarTipoListaZ ? 18 : 0) + (lineasNotaPago.length * 16) + PAD;
 
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = Math.ceil(alto);
@@ -2790,6 +2796,11 @@ async function _zoomConstruirTarjetaCanvas(it, idxFoto = 0){
     y += 18;
     ctx.fillStyle = '#0ea968'; ctx.font = '700 11px DM Sans, sans-serif';
     ctx.fillText('✓ Precios ya con 10% off', PAD, y);
+  }
+  if (mostrarTipoListaZ) {
+    y += 18;
+    ctx.fillStyle = '#7c3aed'; ctx.font = '700 12px DM Sans, sans-serif';
+    ctx.fillText('Precio ' + _tipoListaNombre(), PAD, y);
   }
   if (lineasNotaPago.length) {
     ctx.fillStyle = '#475569'; ctx.font = '600 12px DM Sans, sans-serif';
