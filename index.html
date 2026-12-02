@@ -27578,11 +27578,10 @@ function _edMarcarFiltrosActivos(){
     x += `<row r="6" ht="22.5" customHeight="1">${cel('A6', 5, 'SKU de artículo')}${cel('B6', 5, 'Descripción')}${cel('C6', 5, 'Stock')}${cel('D6', 5, 'Vencimiento')}${cel('E6', 5, 'Observaciones')}${cel('F6', 6, 'Quién · hora')}</row>`;
     for (let r = 7; r <= fin; r++) {
       const c = R[r - 7];
-      const f = `IF(ISBLANK(A${r}),&quot;&quot;,VLOOKUP(A${r},SKU!$A$1:$Z$1000705,2,FALSE))`;
       const desc = c ? (c.desc || (catalogoBySku.get(c.sku) || {}).n || '') : '';
       x += `<row r="${r}" ht="22.5" customHeight="1">`
         + (c ? cel('A' + r, 7, skuVal(c.sku)) : cel('A' + r, 7))
-        + `<c r="B${r}" s="8" t="str"><f>${f}</f><v>${xe(desc)}</v></c>`
+        + cel('B' + r, 8, desc) // texto fijo (ya no depende de la hoja SKU)
         + (c ? cel('C' + r, 12, Number(c.cant) || 0) : cel('C' + r, 12))
         + cel('D' + r, 13, c ? (c.venc || 'No corresponde') : '')
         + cel('E' + r, 16, c ? (c.obs || '') : '')
@@ -27672,6 +27671,10 @@ function _edMarcarFiltrosActivos(){
       const h = hojaSector(sec, R, tId, tId + 1); tId += 2;
       hojas.push({ nombre: nomHoja(sec), ws: h.ws, tablas: h.tablas });
     });
+    // Solo las hojas de los sectores. Las demás (SKU, Registro Manual, Consolidado, Diferencias Yiqi)
+    // quedan apagadas: para volver a incluirlas, cambiar HOJAS_EXTRA a true.
+    const HOJAS_EXTRA = false;
+    if (HOJAS_EXTRA) {
     // SKU: todo el catálogo + los cargados a mano (para que la fórmula de Descripción los encuentre)
     const lista = (typeof catalogo !== 'undefined' ? catalogo : []).map(it => [it.s, it.n]);
     const ya = new Set(lista.map(p => String(p[0])));
@@ -27689,6 +27692,8 @@ function _edMarcarFiltrosActivos(){
     (typeof catalogo !== 'undefined' ? catalogo : []).forEach(it => { if (vistos.has(it.s)) return; const l = Number(it.d1) || 0, d = Number(it.dc) || 0; if (l + d > 0) fD.push([skuVal(it.s), it.n + ' (no contado)', 0, l, d, l + d, -(l + d)]); });
     const hd = hojaTabla(['SKU de artículo', 'Descripción', 'Contado', 'Yiqi Local', 'Yiqi Depósito', 'Yiqi total', 'Diferencia'], fD, [17.63, 52, 12, 12, 14, 12, 13], tId++, 'Diferencias_Yiqi');
     usados.add('diferencias yiqi'); hojas.push({ nombre: 'Diferencias Yiqi', ws: hd.ws, tablas: hd.tablas });
+    }
+    if (!hojas.length) { const h = hojaSector(S.sector || 'Sector', [], tId, tId + 1); hojas.push({ nombre: nomHoja(S.sector || 'Sector'), ws: h.ws, tablas: h.tablas }); }
 
     // Paquete
     const files = [];
