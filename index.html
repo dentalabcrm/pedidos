@@ -18717,7 +18717,8 @@ if (typeof window.showToast !== 'function') {
     let t = document.getElementById('ed-cat-toast');
     if (!t) { t = document.createElement('div'); t.id = 'ed-cat-toast'; document.body.appendChild(t); }
     const col = { error: '#ef4444', warn: '#f59e0b', ok: '#10b981', success: '#10b981', info: '#3b82f6' }[tipo] || '#10b981';
-    t.style.cssText = `position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100050;background:#1e293b;color:#f8fafc;border:1px solid ${col};border-left:4px solid ${col};border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:90vw;transition:opacity .25s;opacity:1;font-family:"DM Sans",sans-serif;`;
+    const arriba = !!document.querySelector('#inv-root.abierto'); // en Inventario va arriba, para no tapar Guardar
+    t.style.cssText = `position:fixed;left:50%;${arriba ? 'top:12px' : 'bottom:24px'};transform:translateX(-50%);z-index:100050;background:#1e293b;color:#f8fafc;border:1px solid ${col};border-left:4px solid ${col};border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:90vw;transition:opacity .25s;opacity:1;font-family:"DM Sans",sans-serif;pointer-events:none;`; // el aviso nunca tapa botones (aunque ya se haya desvanecido)
     t.textContent = msg;
     clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, 4200);
   };
@@ -27135,7 +27136,15 @@ function _edMarcarFiltrosActivos(){
   .inv-kpi b{ display:block; font-size:22px; }
   .inv-kpi span{ font-size:11.5px; color:var(--text3); font-weight:700; }
   #inv-ficha-bd{ position:fixed; inset:0; z-index:9200; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:12px; }
-  #inv-ficha{ background:var(--panel); color:var(--text); border-radius:16px; width:100%; max-width:460px; max-height:94vh; overflow:auto; padding:16px; box-shadow:0 24px 60px rgba(0,0,0,.35); font-family:"DM Sans",sans-serif; }
+  /* Celular: sin zoom por doble toque en los botones (se comía toques y agrandaba la pantalla),
+     y campos de 16px para que el iPhone no haga zoom al escribir */
+  #inv-root, #inv-ficha-bd, #inv-sec-bd, #inv-root *, #inv-ficha-bd *, #inv-sec-bd *{ touch-action:manipulation; }
+  @media (hover:none), (max-width:640px){
+    #inv-root input:not(.inv-qq input), #inv-root select, #inv-ficha input:not(#inv-f-cant), #inv-sec-bd input{ font-size:16px !important; }
+    .inv-cant button{ width:60px; height:60px; }
+  }
+  .inv-ficha-pie{ position:sticky; bottom:-16px; margin:14px -16px -16px; padding:10px 16px 14px; background:var(--panel); border-top:1px solid var(--border); display:flex; gap:8px; z-index:1; }
+  #inv-ficha{ background:var(--panel); color:var(--text); border-radius:16px; width:100%; max-width:460px; max-height:94vh; max-height:94dvh; overflow:auto; overscroll-behavior:contain; padding:16px; box-shadow:0 24px 60px rgba(0,0,0,.35); font-family:"DM Sans",sans-serif; }
   #inv-ficha img{ width:100%; max-height:240px; object-fit:contain; background:#fff; border-radius:12px; }
   .inv-cant{ display:flex; align-items:center; gap:8px; margin:10px 0; }
   .inv-cant button{ width:52px; height:52px; border-radius:12px; border:none; background:#0c447c; color:#fff; font-size:26px; font-weight:800; cursor:pointer; }
@@ -27366,6 +27375,13 @@ function _edMarcarFiltrosActivos(){
   // ── Ficha para cargar / editar ──
   // Opciones de vencimiento (las mismas de la lista desplegable del Excel). Sin elegir = "No corresponde".
   const VENC_OPC = ['Vencimiento 2028 en adelante', 'Vencimiento Julio a Diciembre', 'Vencimiento Abril a Junio', 'Vencimiento antes de Marzo', 'No corresponde'];
+  const TACTIL = !!(window.matchMedia && window.matchMedia('(hover:none)').matches);
+  // iPhone: al cerrarse el teclado a veces la pantalla queda corrida/agrandada; se vuelve a acomodar
+  if (TACTIL) document.addEventListener('focusout', () => setTimeout(() => {
+    const a = document.activeElement;
+    if (!$('inv-root').classList.contains('abierto') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    window.scrollTo(0, 0);
+  }, 120));
   const CHIPS = ['Discontinuado', 'Roto', 'Vencido', 'Sin etiqueta', 'Muestra'];
   function abrirFicha(opt){
     // opt: { sku, id (editar), manual }
@@ -27408,12 +27424,14 @@ function _edMarcarFiltrosActivos(){
       <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${base && (base.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
       <input id="inv-f-obs" data-nav class="inv-in" value="${esc(base ? base.obs || '' : '')}" placeholder="Algo para aclarar">
       <input type="hidden" id="inv-f-id" value="${esc(opt.id || '')}"><input type="hidden" id="inv-f-skufijo" value="${esc(manual ? '' : sku)}">
-      <div style="display:flex;gap:8px;margin-top:14px;">
+      <div class="inv-ficha-pie">
         <button class="inv-btn" style="flex:1;padding:12px;" onclick="_inv.cerrarFicha()">Cancelar</button>
         <button class="inv-btn ok" style="flex:2;padding:12px;font-size:15px;" onclick="_inv.guardar()">✓ Guardar</button>
       </div><div class="inv-teclas">↑ ↓ moverse · ← → recorrer opciones · Enter elegir opción · Enter en Cantidad o en el texto: guardar · Ctrl+Enter guardar · Esc cancelar</div></div>`;
     document.body.appendChild(bd);
-    bd.addEventListener('click', e => { if (e.target === bd) cerrarFicha(); });
+    // En el celular, tocar afuera NO cierra (con el teclado abierto la pantalla se corre y un toque
+    // que iba a Guardar caía afuera y se perdía lo cargado). Se cierra con Cancelar.
+    bd.addEventListener('click', e => { if (e.target === bd && !TACTIL) cerrarFicha(); });
     bd.addEventListener('keydown', teclaFicha);
     setTimeout(() => { if (bd.contains(document.activeElement) && document.activeElement !== bd) return; const f = manual && !ed ? $('inv-f-sku') : $('inv-f-cant'); if (f) { f.focus(); f.select && f.select(); } }, 30);
   }
@@ -27492,6 +27510,7 @@ function _edMarcarFiltrosActivos(){
   }
   function cerrarFicha(){ const habia = document.getElementById('inv-ficha-bd'); if (!habia) return; habia.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
   function guardar(){
+    if (S._guardando && Date.now() - S._guardando < 700) return; // doble toque = un solo guardado
     if (!S.inv) { aviso('Esperá un segundo: todavía se está conectando', 'warn'); return; }
     const id = $('inv-f-id').value;
     const cantTxt = String($('inv-f-cant').value).trim();
@@ -27503,6 +27522,7 @@ function _edMarcarFiltrosActivos(){
     const desc = manual ? String($('inv-f-desc').value).trim() : (it ? it.n : (id && S.conteos[id] ? S.conteos[id].desc : (destC ? destC.desc || '' : '')));
     if (!sku && !desc) { aviso('Poné el código o la descripción', 'warn'); return; }
     const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), manual: (manual || !!(destC && destC.manual)) && !it };
+    S._guardando = Date.now();
     let pr;
     const modo = $('inv-f-modo') ? $('inv-f-modo').value : '';
     const destId = $('inv-f-dest') ? $('inv-f-dest').value : '';
@@ -27510,10 +27530,10 @@ function _edMarcarFiltrosActivos(){
       const prev = Number(S.conteos[destId].cant) || 0;
       let suma = Number(cantTxt);
       if (modo === 'quitar') {
-        if (suma > prev) { aviso(`Solo hay ${prev} cargado${prev !== 1 ? 's' : ''} en ese renglón: no se puede quitar ${suma}`, 'warn'); $('inv-f-cant').focus(); return; }
+        if (suma > prev) { aviso(`Solo hay ${prev} cargado${prev !== 1 ? 's' : ''} en ese renglón: no se puede quitar ${suma}`, 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
         suma = -suma;
       }
-      if (!suma) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); return; }
+      if (!suma) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
       const sumas = (S.conteos[destId].sumas || []).concat([{ cant: suma, quien: quienAhora(), ts: Date.now() }]);
       db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, venc: obj.venc, obs: obj.obs, sumas, editadoPor: quienAhora(), editado: Date.now() })
         .then(() => aviso(`✓ ${prev} ${suma < 0 ? '−' : '+'} ${Math.abs(suma)} = ${prev + suma} × ${desc || obj.sku}`)).catch(fallo);
@@ -27842,7 +27862,7 @@ function _edMarcarFiltrosActivos(){
     manual(){ if (!S.sector) { aviso('Elegí el sector primero', 'warn'); return; } abrirFicha({ manual: true }); },
     editar(id){ abrirFicha({ id }); },
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
-    mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); i.focus(); _inv.totSuma(); },
+    mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); if (!TACTIL) i.focus(); _inv.totSuma(); },
     teclaQ,
     hover(sku){ S.hover = sku; },
     modo(m){
