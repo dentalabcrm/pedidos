@@ -27143,6 +27143,9 @@ function _edMarcarFiltrosActivos(){
     #inv-root input:not(.inv-qq input), #inv-root select, #inv-ficha input:not(#inv-f-cant), #inv-sec-bd input{ font-size:16px !important; }
     .inv-cant button{ width:60px; height:60px; }
   }
+  body.inv-abierto > *:not(#inv-root):not(#inv-ficha-bd):not(#inv-sec-bd):not(#ed-cat-toast):not(script):not(style){ display:none !important; }
+  body.inv-abierto{ overflow:hidden !important; }
+  #inv-root, #inv-ficha-bd, #inv-sec-bd{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   .inv-ficha-pie{ position:sticky; bottom:-16px; margin:14px -16px -16px; padding:10px 16px 14px; background:var(--panel); border-top:1px solid var(--border); display:flex; gap:8px; z-index:1; }
   #inv-ficha{ background:var(--panel); color:var(--text); border-radius:16px; width:100%; max-width:460px; max-height:94vh; max-height:94dvh; overflow:auto; overscroll-behavior:contain; padding:16px; box-shadow:0 24px 60px rgba(0,0,0,.35); font-family:"DM Sans",sans-serif; }
   #inv-ficha img{ width:100%; max-height:240px; object-fit:contain; background:#fff; border-radius:12px; }
@@ -27905,9 +27908,15 @@ function _edMarcarFiltrosActivos(){
     try { if (window._pyq && typeof window._pyq.cerrar === 'function' && document.getElementById('pyq-bd') && document.getElementById('pyq-bd').style.display !== 'none') window._pyq.cerrar(); } catch (e) {}
     $('inv-root').classList.add('abierto');
     document.documentElement.style.overflow = 'hidden';
+    // Se esconde el catálogo de atrás mientras está Inventario: es más ancho que la pantalla (la
+    // franja de promos) y el iPhone, al abrirse el teclado, achicaba todo para que entrara.
+    if (!document.body.classList.contains('inv-abierto')) { S.scrollCat = window.scrollY; document.body.classList.add('inv-abierto'); }
     iniciar(); pintar();
   };
-  window._invCerrar = function(){ cerrarFicha(); cerrarSectores(); $('inv-root').classList.remove('abierto'); document.documentElement.style.overflow = ''; };
+  window._invCerrar = function(){
+    cerrarFicha(); cerrarSectores(); $('inv-root').classList.remove('abierto'); document.documentElement.style.overflow = '';
+    if (document.body.classList.contains('inv-abierto')) { document.body.classList.remove('inv-abierto'); const y = S.scrollCat || 0; requestAnimationFrame(() => window.scrollTo(0, y)); }
+  };
   // Esc cierra la ficha
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('inv-sec-bd') && !document.getElementById('inv-ficha-bd')) { e.preventDefault(); e.stopPropagation(); cerrarSectores(); return; } if (e.key === 'Escape' && document.getElementById('inv-ficha-bd')) { e.preventDefault(); e.stopPropagation(); cerrarFicha(); } }, true);
   // Shift + Q (como en el catálogo): cantidad rápida sin abrir la ficha, ideal para productos sin
