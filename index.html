@@ -22477,10 +22477,57 @@ function _edAPagarTransportistaHtml(reprtId) {
   const $f = v => '$ ' + Number(v).toLocaleString('es-AR');
   const tip = 'Envíos entregados (todas las fechas) · Total ' + $f(falta + pagado) + ' · Pagado ' + $f(pagado) + ' · Falta ' + $f(falta) + (nFalta ? ' (' + nFalta + ' envío' + (nFalta !== 1 ? 's' : '') + ')' : '');
   return falta
-    ? '<span title="' + tip + '" style="font-size:12px;font-weight:800;color:#f59e0b;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">💰 A pagar: ' + $f(falta) + '</span>'
+    ? '<span onclick="event.stopPropagation();edVerAPagar(\'' + reprtId + '\')" title="' + tip + ' — tocá para ver cuáles son" style="cursor:pointer;font-size:12px;font-weight:800;color:#f59e0b;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">💰 A pagar: ' + $f(falta) + '</span>'
     : '<span title="' + tip + '" style="font-size:12px;font-weight:800;color:#10b981;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">✅ Todo pagado</span>';
 }
 window._edAPagarTransportistaHtml = _edAPagarTransportistaHtml;
+// Detalle de "💰 A pagar": al tocar el cartel se abre la lista de los envíos entregados sin pagar de ese
+// transportista (fecha · cliente · N° pedido · costo), con 💳 Pago en cada uno y 🔍 para ir al envío.
+function edVerAPagar(reprtId) {
+  if (!_edPuedePagoEnvio()) return;
+  document.getElementById('ed-apagar-modal')?.remove();
+  const reprt = (_edRepartidores || []).find(r => r.id === reprtId);
+  const lista = (_edEnvios || []).filter(x => x.repartidorId === reprtId && x.estado === 'entregado' && Number(x.costoEnvio) > 0 && !x.costoPagado)
+    .sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
+  const $f = v => '$ ' + Number(v).toLocaleString('es-AR');
+  const fch = f => { const m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] : (f || ''); };
+  const tot = lista.reduce((a, x) => a + Number(x.costoEnvio), 0);
+  const bd = document.createElement('div'); bd.id = 'ed-apagar-modal';
+  bd.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px;';
+  bd.innerHTML = '<div style="background:var(--surface,#1e293b);color:var(--text,#e2e8f0);border:1px solid var(--border2,#334155);border-radius:14px;width:100%;max-width:640px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:\'DM Sans\',sans-serif;">'
+    + '<div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border2,#334155);">'
+    +   '<div style="flex:1;"><div style="font-size:15px;font-weight:800;">💰 A pagar · ' + escHtml(reprt ? reprt.nombre : '') + '</div>'
+    +   '<div style="font-size:12px;color:var(--text3,#64748b);">Envíos entregados sin pagar · ' + lista.length + ' envío' + (lista.length !== 1 ? 's' : '') + ' · <b style="color:#f59e0b;">' + $f(tot) + '</b></div></div>'
+    +   '<button onclick="document.getElementById(\'ed-apagar-modal\').remove()" style="background:var(--surface2,#162032);border:1px solid var(--border2,#334155);color:var(--text,#e2e8f0);border-radius:8px;padding:5px 11px;cursor:pointer;font-weight:700;">✕</button>'
+    + '</div>'
+    + '<div style="overflow:auto;padding:6px 10px 12px;">'
+    + (lista.length ? '<table style="width:100%;border-collapse:collapse;font-size:12.5px;">'
+      + '<tr style="color:var(--text3,#64748b);font-size:11px;text-align:left;"><th style="padding:6px;">Fecha</th><th style="padding:6px;">Cliente</th><th style="padding:6px;">N° pedido</th><th style="padding:6px;text-align:right;">Costo</th><th></th></tr>'
+      + lista.map(x => '<tr style="border-top:1px solid var(--border2,#334155);">'
+        + '<td style="padding:7px 6px;white-space:nowrap;">' + escHtml(fch(x.fecha)) + '</td>'
+        + '<td style="padding:7px 6px;font-weight:700;">' + escHtml((x.cliente || '—').replace(/\s+N[°º]\s*\d+.*$/i, '').trim()) + '</td>'
+        + '<td style="padding:7px 6px;white-space:nowrap;color:var(--text2,#94a3b8);">' + escHtml(String(x.nroPedido || '—')) + '</td>'
+        + '<td style="padding:7px 6px;text-align:right;font-weight:800;white-space:nowrap;">' + $f(x.costoEnvio) + '</td>'
+        + '<td style="padding:7px 6px;text-align:right;white-space:nowrap;">'
+        +   '<button onclick="edAPagarIr(\'' + x.id + '\')" title="Ir a este envío" style="font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid var(--border2,#334155);background:transparent;color:var(--text2,#94a3b8);cursor:pointer;margin-right:4px;">🔍</button>'
+        +   '<button onclick="edMarcarEnvioPagado(\'' + x.id + '\');edVerAPagar(\'' + reprtId + '\')" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;border:1px solid #10b981;background:rgba(16,185,129,.12);color:#10b981;cursor:pointer;">💳 Pago</button>'
+        + '</td></tr>').join('')
+      + '</table>'
+      : '<div style="padding:24px;text-align:center;color:#10b981;font-weight:700;">✅ No hay envíos entregados sin pagar</div>')
+    + '</div></div>';
+  bd.addEventListener('click', ev => { if (ev.target === bd) bd.remove(); });
+  document.body.appendChild(bd);
+}
+window.edVerAPagar = edVerAPagar;
+// 🔍 del detalle: busca ese envío en todas las fechas
+function edAPagarIr(id) {
+  const x = (_edEnvios || []).find(e => e.id === id); if (!x) return;
+  document.getElementById('ed-apagar-modal')?.remove();
+  _edFiltros.busqueda = String(x.nroPedido || (x.cliente || '').replace(/\s+N[°º]\s*\d+.*$/i, '').trim());
+  _edFiltros.buscarTodasFechas = true;
+  if (typeof renderEnviosDentalabPanel === 'function') renderEnviosDentalabPanel(); else edRenderLista();
+}
+window.edAPagarIr = edAPagarIr;
 
 // ── Verificar cobro (efectivo) del envío — exclusivo de Alex Samandjian, queda fijo una vez marcado ──
 function edToggleCobroVerificado(id) {
