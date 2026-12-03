@@ -27588,8 +27588,8 @@ function _edMarcarFiltrosActivos(){
       <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" data-nav type="number" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0" oninput="_inv.totSuma()"><button type="button" onclick="_inv.mas(1)">+</button></div>
       ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0} · sin cantidad solo se guarda el vencimiento / las observaciones${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(del lote elegido)</small>` : ''}</div>` : ''}
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
-      <input type="hidden" id="inv-f-venc" value="${esc(base ? base.venc || '' : '')}">
-      <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${(base && base.venc ? base.venc : '') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
+      <input type="hidden" id="inv-f-venc" value="${esc((base && base.venc) || 'No corresponde')}">
+      <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${((base && base.venc) || 'No corresponde') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
       <label class="inv-lbl">OBSERVACIONES (opcional)</label>
       <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${base && (base.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
       <input id="inv-f-obs" data-nav class="inv-in" value="${esc(base ? base.obs || '' : '')}" placeholder="Algo para aclarar">
@@ -27708,7 +27708,8 @@ function _edMarcarFiltrosActivos(){
       }
       if (!suma) {
         const d = S.conteos[destId];
-        if ((d.venc || '') === obj.venc && (d.obs || '') === obj.obs) { aviso('No cambiaste nada: poné una cantidad o cambiá el vencimiento / las observaciones', 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
+        const nc = v => (v || '') === 'No corresponde' ? '' : (v || ''); // vacío y "No corresponde" son lo mismo
+        if (nc(d.venc) === nc(obj.venc) && (d.obs || '') === obj.obs) { aviso('No cambiaste nada: poné una cantidad o cambiá el vencimiento / las observaciones', 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
         db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ venc: obj.venc, obs: obj.obs, editadoPor: quienAhora(), editado: Date.now() })
           .then(() => aviso(`✓ Actualizado ${desc || obj.sku}${obj.venc ? ' · ' + obj.venc : ''}`)).catch(fallo);
         S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
@@ -28072,8 +28073,8 @@ function _edMarcarFiltrosActivos(){
     aplicarLote(id){
       const c = S.conteos[id]; if (!c) return;
       $('inv-f-dest').value = id; $('inv-f-prev').value = Number(c.cant) || 0;
-      $('inv-f-venc').value = c.venc || '';
-      document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === (c.venc || '')));
+      $('inv-f-venc').value = c.venc || 'No corresponde';
+      document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === (c.venc || 'No corresponde')));
       $('inv-f-obs').value = c.obs || '';
       document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.toggle('on', (c.obs || '').includes(b.dataset.v)));
       _inv.totSuma();
@@ -28087,7 +28088,7 @@ function _edMarcarFiltrosActivos(){
       const lw = $('inv-lote-wrap'); if (lw) lw.style.display = m === 'aparte' ? 'none' : '';
       if (m !== 'aparte' && S._modoPrev === 'aparte') _inv.aplicarLote($('inv-f-dest').value);
       S._modoPrev = m;
-      if (m === 'aparte') { $('inv-f-venc').value = ''; document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.remove('on')); $('inv-f-obs').value = ''; document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.remove('on')); }
+      if (m === 'aparte') { $('inv-f-venc').value = 'No corresponde'; document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === 'No corresponde')); $('inv-f-obs').value = ''; document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.remove('on')); }
       _inv.totSuma();
       const c = $('inv-f-cant'); if (c) c.focus();
     },
@@ -28171,7 +28172,7 @@ function _edMarcarFiltrosActivos(){
       db.ref(`${RAIZ}/${S.inv}/conteos/${dest.id}`).update({ cant: prev + n, sumas, editadoPor: quienAhora(), editado: Date.now() })
         .then(() => aviso(`✓ ${prev} + ${n} = ${prev + n} × ${desc}`)).catch(fallo);
     } else {
-      db.ref(`${RAIZ}/${S.inv}/conteos`).push({ sku, desc, cant: n, venc: '', obs: '', manual: false, sector: S.sector, quien: quienAhora(), ts: Date.now() })
+      db.ref(`${RAIZ}/${S.inv}/conteos`).push({ sku, desc, cant: n, venc: 'No corresponde', obs: '', manual: false, sector: S.sector, quien: quienAhora(), ts: Date.now() })
         .then(() => aviso(`✓ ${n} × ${desc}`)).catch(fallo);
     }
     S.q = ''; const q = $('inv-q'); if (q) { q.value = ''; } pintar(); if (q) q.focus();
