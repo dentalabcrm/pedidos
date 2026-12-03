@@ -19262,6 +19262,15 @@ function edToggleGrupoColapsado(reprtId) {
   const nuevo = !_edGruposColapsados[reprtId];
   _edGruposColapsados[reprtId] = nuevo;
   try { localStorage.setItem(_edCollapsedLocalKey(), JSON.stringify(_edGruposColapsados)); } catch(e) {}
+  // Plegar / desplegar directo sobre la pantalla (sin volver a dibujar toda la lista): antes, al
+  // volver a desplegar, a veces los envíos no reaparecían hasta apretar F5.
+  const body = document.getElementById('ed-grp-body-' + reprtId);
+  const flecha = document.getElementById('ed-grp-arrow-' + reprtId);
+  if (body) {
+    body.style.display = nuevo ? 'none' : 'block';
+    if (flecha) flecha.style.transform = 'rotate(' + (nuevo ? '-90' : '0') + 'deg)';
+    return;
+  }
   edRenderLista();
 }
 
@@ -20961,11 +20970,11 @@ function edRenderLista() {
           <span style="font-size:14px;font-weight:700;color:var(--text);">${escHtml(reprtNombre)}</span>
           <span style="font-size:12px;color:var(--text3);">(${_visiblesD.length} envío${_visiblesD.length !== 1 ? 's' : ''}${_ocBadge})</span>
           ${_edAPagarTransportistaHtml(reprtId)}
-          <span style="margin-left:4px;font-size:11px;color:var(--text3);transition:transform .2s;display:inline-block;transform:rotate(${_colapsado ? '-90' : '0'}deg);">▾</span>
+          <span id="ed-grp-arrow-${reprtId}" style="margin-left:4px;font-size:11px;color:var(--text3);transition:transform .2s;display:inline-block;transform:rotate(${_colapsado ? '-90' : '0'}deg);">▾</span>
         </div>
-        ${_colapsado ? '' : _ocultosSection + (_edFiltros.vista === 'cuadricula'
+        <div id="ed-grp-body-${reprtId}" style="display:${_colapsado ? 'none' : 'block'};">${_ocultosSection + (_edFiltros.vista === 'cuadricula'
           ? '<div class="ed-grid-wrap">' + _visiblesD.map(e => edRenderCard(e, reprtColor)).join('') + '</div>'
-          : _visiblesD.map(e => edRenderCard(e, reprtColor)).join(''))}
+          : _visiblesD.map(e => edRenderCard(e, reprtColor)).join(''))}</div>
       </div>
     `;
   });
@@ -22478,7 +22487,7 @@ function _edAPagarTransportistaHtml(reprtId) {
   const tip = 'Envíos entregados (todas las fechas) · Total ' + $f(falta + pagado) + ' · Pagado ' + $f(pagado) + ' · Falta ' + $f(falta) + (nFalta ? ' (' + nFalta + ' envío' + (nFalta !== 1 ? 's' : '') + ')' : '');
   return falta
     ? '<span onclick="event.stopPropagation();edVerAPagar(\'' + reprtId + '\')" title="' + tip + ' — tocá para ver cuáles son" style="cursor:pointer;font-size:12px;font-weight:800;color:#f59e0b;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">💰 A pagar: ' + $f(falta) + '</span>'
-    : '<span title="' + tip + '" style="font-size:12px;font-weight:800;color:#10b981;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">✅ Todo pagado</span>';
+    : '<span onclick="event.stopPropagation();edVerAPagar(\'' + reprtId + '\')" title="' + tip + '" style="cursor:pointer;font-size:12px;font-weight:800;color:#10b981;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">✅ Todo pagado</span>';
 }
 window._edAPagarTransportistaHtml = _edAPagarTransportistaHtml;
 // Detalle de "💰 A pagar": al tocar el cartel se abre la lista de los envíos entregados sin pagar de ese
@@ -22528,6 +22537,19 @@ function edAPagarIr(id) {
   if (typeof renderEnviosDentalabPanel === 'function') renderEnviosDentalabPanel(); else edRenderLista();
 }
 window.edAPagarIr = edAPagarIr;
+// Si una tarjeta de envío falla al dibujarse, antes se cortaba TODO el dibujo de la lista (por ejemplo,
+// un grupo de transportista no se podía desplegar). Ahora esa tarjeta muestra el error y el resto se ve igual.
+(function(){
+  function _edCardError(e, err) {
+    console.error('[Envíos] No se pudo dibujar el envío', e && e.id, err);
+    const nom = ((e && e.cliente) || '—').replace(/\s+N[°º]\s*\d+.*$/i, '').trim();
+    return '<div style="padding:10px 14px;margin-bottom:8px;border:1px solid #ef4444;border-radius:10px;background:rgba(239,68,68,.1);color:#fca5a5;font-size:12.5px;">'
+      + '⚠ No se pudo mostrar el envío de <b>' + escHtml(nom) + '</b>' + (e && e.nroPedido ? ' (N° ' + escHtml(String(e.nroPedido)) + ')' : '')
+      + ' · <span style="opacity:.8">' + escHtml(String((err && err.message) || err)) + '</span> · id ' + escHtml(String(e && e.id)) + '</div>';
+  }
+  if (typeof edRenderCard === 'function') { const o = edRenderCard; edRenderCard = function(e, c){ try { return o.apply(this, arguments); } catch (err) { return _edCardError(e, err); } }; }
+  if (typeof edRenderCardMobile === 'function') { const o2 = edRenderCardMobile; edRenderCardMobile = function(e, c){ try { return o2.apply(this, arguments); } catch (err) { return _edCardError(e, err); } }; }
+})();
 
 // ── Verificar cobro (efectivo) del envío — exclusivo de Alex Samandjian, queda fijo una vez marcado ──
 function edToggleCobroVerificado(id) {
