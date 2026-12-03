@@ -27399,7 +27399,7 @@ function _edMarcarFiltrosActivos(){
     const dest = previos[0] || null;
     const totPrev = previos.reduce((a, c) => a + (Number(c.cant) || 0), 0);
     const base = ed || dest; // de dónde salen vencimiento y observaciones ya elegidos
-    const bd = document.createElement('div'); bd.id = 'inv-ficha-bd';
+    const bd = document.createElement('div'); bd.id = 'inv-ficha-bd'; S._modoPrev = 'sumar';
     bd.innerHTML = `<div id="inv-ficha">
       ${it && it.img ? `<img src="${foto(it, 500)}" alt="" onerror="_inv.fotoError(this)">` : ''}
       ${manual ? `<div style="font-size:15px;font-weight:800;">Producto que no está en el catálogo</div>
@@ -27415,11 +27415,14 @@ function _edMarcarFiltrosActivos(){
             <button type="button" id="inv-modo-sumar" class="on" onclick="_inv.modo('sumar')">➕ Sumar a lo ya contado</button>
             <button type="button" id="inv-modo-quitar" onclick="_inv.modo('quitar')">➖ Quitar (me equivoqué)</button>
             <button type="button" id="inv-modo-aparte" onclick="_inv.modo('aparte')">Otro lote aparte</button>
-          </div></div>
+          </div>
+          ${previos.length > 1 ? `<div id="inv-lote-wrap"><div style="margin-top:10px;font-size:11.5px;font-weight:800;letter-spacing:.3px;">¿A QUÉ LOTE? (cada uno con su vencimiento / observación)</div>
+          <div class="inv-chips inv-lote" data-nav tabindex="0" style="margin:6px 0 0;">${previos.map(c => `<button type="button" data-id="${esc(c.id)}" class="${c.id === dest.id ? 'on' : ''}" onclick="_inv.lote(this)">${esc(c.cant)} u. · ${esc(c.venc || 'sin vencimiento')}${c.obs ? ' · ' + esc(c.obs) : ''}</button>`).join('')}</div></div>` : ''}
+          </div>
         <input type="hidden" id="inv-f-modo" value="sumar"><input type="hidden" id="inv-f-dest" value="${esc(dest.id)}"><input type="hidden" id="inv-f-prev" value="${Number(dest.cant) || 0}">` : ''}
       <label class="inv-lbl" id="inv-f-lblcant">${dest ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : 'CANTIDAD'}</label>
       <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" data-nav type="number" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0" oninput="_inv.totSuma()"><button type="button" onclick="_inv.mas(1)">+</button></div>
-      ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0}${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(en el renglón más reciente; en el sector quedaría ${totPrev})</small>` : ''}</div>` : ''}
+      ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0} · sin cantidad solo se guarda el vencimiento / las observaciones${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(del lote elegido)</small>` : ''}</div>` : ''}
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
       <input type="hidden" id="inv-f-venc" value="${esc(base ? base.venc || '' : '')}">
       <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${(base && base.venc ? base.venc : '') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
@@ -27516,7 +27519,10 @@ function _edMarcarFiltrosActivos(){
     if (S._guardando && Date.now() - S._guardando < 700) return; // doble toque = un solo guardado
     if (!S.inv) { aviso('Esperá un segundo: todavía se está conectando', 'warn'); return; }
     const id = $('inv-f-id').value;
-    const cantTxt = String($('inv-f-cant').value).trim();
+    let cantTxt = String($('inv-f-cant').value).trim();
+    // Sumar / Quitar sin cantidad = solo cambiar vencimiento u observaciones de lo ya contado
+    const modo0 = $('inv-f-modo') ? $('inv-f-modo').value : '';
+    if (!id && (modo0 === 'sumar' || modo0 === 'quitar') && (cantTxt === '' || Number(cantTxt) === 0)) cantTxt = '0';
     if (cantTxt === '' || isNaN(Number(cantTxt)) || Number(cantTxt) < 0) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); return; }
     const manual = !!$('inv-f-sku');
     const sku = manual ? String($('inv-f-sku').value).trim() : $('inv-f-skufijo').value;
@@ -27536,7 +27542,14 @@ function _edMarcarFiltrosActivos(){
         if (suma > prev) { aviso(`Solo hay ${prev} cargado${prev !== 1 ? 's' : ''} en ese renglón: no se puede quitar ${suma}`, 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
         suma = -suma;
       }
-      if (!suma) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
+      if (!suma) {
+        const d = S.conteos[destId];
+        if ((d.venc || '') === obj.venc && (d.obs || '') === obj.obs) { aviso('No cambiaste nada: poné una cantidad o cambiá el vencimiento / las observaciones', 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
+        db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ venc: obj.venc, obs: obj.obs, editadoPor: quienAhora(), editado: Date.now() })
+          .then(() => aviso(`✓ Actualizado ${desc || obj.sku}${obj.venc ? ' · ' + obj.venc : ''}`)).catch(fallo);
+        S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
+        return;
+      }
       const sumas = (S.conteos[destId].sumas || []).concat([{ cant: suma, quien: quienAhora(), ts: Date.now() }]);
       db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, venc: obj.venc, obs: obj.obs, sumas, editadoPor: quienAhora(), editado: Date.now() })
         .then(() => aviso(`✓ ${prev} ${suma < 0 ? '−' : '+'} ${Math.abs(suma)} = ${prev + suma} × ${desc || obj.sku}`)).catch(fallo);
@@ -27867,12 +27880,30 @@ function _edMarcarFiltrosActivos(){
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
     mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); if (!TACTIL) i.focus(); _inv.totSuma(); },
     teclaQ,
+    // Varios lotes del mismo SKU: elegir a cuál se le suma / quita / cambia el vencimiento
+    lote(btn){
+      btn.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+      _inv.aplicarLote(btn.dataset.id);
+    },
+    aplicarLote(id){
+      const c = S.conteos[id]; if (!c) return;
+      $('inv-f-dest').value = id; $('inv-f-prev').value = Number(c.cant) || 0;
+      $('inv-f-venc').value = c.venc || '';
+      document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === (c.venc || '')));
+      $('inv-f-obs').value = c.obs || '';
+      document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.toggle('on', (c.obs || '').includes(b.dataset.v)));
+      _inv.totSuma();
+    },
     hover(sku){ S.hover = sku; },
     modo(m){
       const i = $('inv-f-modo'); if (!i) return; i.value = m;
       ['sumar', 'quitar', 'aparte'].forEach(x => $('inv-modo-' + x).classList.toggle('on', m === x));
       $('inv-f-lblcant').textContent = m === 'sumar' ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : m === 'quitar' ? 'CANTIDAD A QUITAR (se resta)' : 'CANTIDAD (renglón aparte)';
       const t = $('inv-f-tot'); if (t) t.style.display = m === 'aparte' ? 'none' : '';
+      const lw = $('inv-lote-wrap'); if (lw) lw.style.display = m === 'aparte' ? 'none' : '';
+      if (m !== 'aparte' && S._modoPrev === 'aparte') _inv.aplicarLote($('inv-f-dest').value);
+      S._modoPrev = m;
+      if (m === 'aparte') { $('inv-f-venc').value = ''; document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.remove('on')); $('inv-f-obs').value = ''; document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.remove('on')); }
       _inv.totSuma();
       const c = $('inv-f-cant'); if (c) c.focus();
     },
@@ -27880,7 +27911,7 @@ function _edMarcarFiltrosActivos(){
       const t = $('inv-f-tot'), p = $('inv-f-prev'); if (!t || !p) return;
       const prev = Number(p.value) || 0, n = Number($('inv-f-cant').value) || 0;
       const quitar = $('inv-f-modo') && $('inv-f-modo').value === 'quitar';
-      t.firstChild.textContent = !n ? `Total: ${prev}` : quitar ? `Total: ${prev} − ${n} = ${prev - n}${n > prev ? ' ⚠ no puede quedar negativo' : ''}` : `Total: ${prev} + ${n} = ${prev + n}`;
+      t.firstChild.textContent = !n ? `Total: ${prev} · sin cantidad solo se guarda el vencimiento / las observaciones` : quitar ? `Total: ${prev} − ${n} = ${prev - n}${n > prev ? ' ⚠ no puede quedar negativo' : ''}` : `Total: ${prev} + ${n} = ${prev + n}`;
       t.style.color = quitar ? '#b91c1c' : '#065f46';
     },
     // Google frena las miniaturas de Drive cuando se piden muchas juntas: se reintenta varias
