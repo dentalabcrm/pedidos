@@ -19264,14 +19264,20 @@ function edToggleGrupoColapsado(reprtId) {
   try { localStorage.setItem(_edCollapsedLocalKey(), JSON.stringify(_edGruposColapsados)); } catch(e) {}
   // Plegar / desplegar directo sobre la pantalla (sin volver a dibujar toda la lista): antes, al
   // volver a desplegar, a veces los envíos no reaparecían hasta apretar F5.
+  const _nomGrp = (_edRepartidores.find(r => r.id === reprtId)?.nombre) || 'Sin asignar';
+  console.log('[Envíos] grupo', _nomGrp, nuevo ? 'plegado' : 'desplegado');
+  try { showToast((nuevo ? '▸ ' : '▾ ') + _nomGrp + (nuevo ? ' plegado' : ' desplegado'), 'ok'); } catch (_t) {}
   const body = document.getElementById('ed-grp-body-' + reprtId);
   const flecha = document.getElementById('ed-grp-arrow-' + reprtId);
   if (body) {
     body.style.display = nuevo ? 'none' : 'block';
     if (flecha) flecha.style.transform = 'rotate(' + (nuevo ? '-90' : '0') + 'deg)';
-    return;
+    if (nuevo || body.offsetParent !== null) return;
   }
-  edRenderLista();
+  // Al desplegar, si los envíos no quedaron a la vista, se redibuja el panel completo (lo mismo que hace F5)
+  const _y = window.scrollY;
+  if (typeof renderEnviosDentalabPanel === 'function') renderEnviosDentalabPanel(); else edRenderLista();
+  requestAnimationFrame(() => window.scrollTo(0, _y));
 }
 
 function edToggleCardMobile(envioId) {
