@@ -27192,38 +27192,61 @@ function _edMarcarFiltrosActivos(){
   // El nombre se lee siempre del campo "Quién cuenta" (el navegador a veces lo completa solo,
   // sin avisar, y entonces no quedaba guardado en los renglones ni en el Excel).
   const quienAhora = () => { const i = document.getElementById('inv-quien'); const v = ((i && i.value) || S.quien || '').trim(); if (v !== S.quien) { S.quien = v; try { localStorage.setItem(LS_QUIEN, v); } catch (e) {} } return v; };
-  const sectores = () => Object.keys((S.meta && S.meta.sectores) || {}).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const sectores = () => [...new Set(Object.keys((S.meta && S.meta.sectores) || {}).concat(Object.values(S.conteos || {}).map(c => c && c.sector).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
 
   // ── Inventarios ──
+  // Todos los dispositivos trabajan sobre el MISMO inventario: el "activo", guardado en Firebase
+  // (dentalab/inventario_activo), no en cada dispositivo. Cambiarlo o crear uno nuevo lo cambia para todos.
+  const ACTIVO = 'dentalab/inventario_activo';
   function escucharInv(id){
     if (S.refConteos) S.refConteos.off(); if (S.refMeta) S.refMeta.off();
     S.inv = id; S.conteos = {}; S.meta = {};
-    try { localStorage.setItem(LS_INV, id); } catch (e) {}
     S.refMeta = db.ref(`${RAIZ}/${id}/meta`);
     S.refMeta.on('value', sn => { S.meta = sn.val() || {}; pintarHead(); pintar(); }, fallo);
     S.refConteos = db.ref(`${RAIZ}/${id}/conteos`);
-    S.refConteos.on('value', sn => { S.conteos = sn.val() || {}; $('inv-estado').textContent = `☁ ${Object.keys(S.conteos).length} renglones · al día ${new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`; pintar(); }, fallo);
+    S.refConteos.on('value', sn => { S.conteos = sn.val() || {}; S.alDia = new Date(); pintarEstado(); pintar(); }, fallo);
+  }
+  function pintarEstado(){
+    const e = $('inv-estado'); if (!e) return;
+    const n = Object.keys(S.conteos || {}).length;
+    e.innerHTML = S.conectado === false
+      ? `<b style="color:#dc2626">⚠ Sin conexión</b> · lo que cargues se sube solo cuando vuelva`
+      : `<span style="color:#059669">●</span> En línea · compartido con todos · ${n} renglones${S.alDia ? ' · al día ' + S.alDia.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : ''}`;
+  }
+  function elegirActivo(){
+    const ids = Object.keys(S.invs);
+    if (!ids.length) return;
+    let id = S.activo && S.invs[S.activo] ? S.activo : ids.sort((a, b) => (S.invs[b].creado || 0) - (S.invs[a].creado || 0))[0];
+    if (id !== S.inv) escucharInv(id); else pintarHead();
   }
   function iniciar(){
     if (S.iniciado) return; S.iniciado = true;
     try { S.quien = localStorage.getItem(LS_QUIEN) || ''; S.sector = localStorage.getItem(LS_SECTOR) || ''; } catch (e) {}
     $('inv-quien').value = S.quien;
+    db.ref('.info/connected').on('value', sn => { S.conectado = !!sn.val(); pintarEstado(); });
+    db.ref(ACTIVO).on('value', sn => { S.activo = sn.val() || null; S.activoListo = true; if (S.listaLista) elegirActivo(); }, fallo);
     db.ref(LISTA).on('value', sn => {
-      S.invs = sn.val() || {};
-      if (!Object.keys(S.invs).length) { crearInv('Inventario ' + new Date().getFullYear()); return; }
-      let id = S.inv;
-      if (!id) { try { id = localStorage.getItem(LS_INV); } catch (e) {} }
-      if (!id || !S.invs[id]) id = Object.keys(S.invs).sort((a, b) => (S.invs[b].creado || 0) - (S.invs[a].creado || 0))[0];
-      if (id !== S.inv) escucharInv(id); else pintarHead();
+      S.invs = sn.val() || {}; S.listaLista = true;
+      if (!Object.keys(S.invs).length) { crearPrimero(); return; }
+      if (S.activoListo) elegirActivo();
     }, fallo);
   }
-  function crearInv(nombre){
+  // Si todavía no hay ninguno, lo crea un solo dispositivo (transacción: si dos abren a la vez, no se duplica)
+  function crearPrimero(){
     const id = 'inv_' + Date.now().toString(36);
-    const quien = S.quien || '';
-    db.ref(`${LISTA}/${id}`).set({ nombre, creado: Date.now(), por: quien }).then(() => {
-      db.ref(`${RAIZ}/${id}/meta`).set({ nombre, creado: Date.now(), por: quien, sectores: {} });
-      if (S.inv !== id) escucharInv(id);
-    }).catch(fallo);
+    db.ref(ACTIVO).transaction(cur => cur || id, (err, ok, sn) => {
+      if (err) { fallo(err); return; }
+      if (sn && sn.val() === id) crearInv('Inventario ' + new Date().getFullYear(), id);
+    });
+  }
+  function crearInv(nombre, idFijo){
+    const id = idFijo || ('inv_' + Date.now().toString(36));
+    const quien = quienAhora();
+    const up = {};
+    up[`inventario_lista/${id}`] = { nombre, creado: Date.now(), por: quien };
+    up[`inventario/${id}/meta`] = { nombre, creado: Date.now(), por: quien };
+    up['inventario_activo'] = id;
+    db.ref('dentalab').update(up).catch(fallo);
   }
   function pintarHead(){
     const sel = $('inv-sel'); if (!sel) return;
@@ -27469,6 +27492,7 @@ function _edMarcarFiltrosActivos(){
   }
   function cerrarFicha(){ const habia = document.getElementById('inv-ficha-bd'); if (!habia) return; habia.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
   function guardar(){
+    if (!S.inv) { aviso('Esperá un segundo: todavía se está conectando', 'warn'); return; }
     const id = $('inv-f-id').value;
     const cantTxt = String($('inv-f-cant').value).trim();
     if (cantTxt === '' || isNaN(Number(cantTxt)) || Number(cantTxt) < 0) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); return; }
@@ -27765,7 +27789,11 @@ function _edMarcarFiltrosActivos(){
   function crearSector(){
     const i = $('inv-sec-nuevo'); const k = keySector(i && i.value);
     if (!k) { aviso('Escribí el nombre del sector', 'warn'); i && i.focus(); return; }
-    if (!sectores().includes(k)) db.ref(`${RAIZ}/${S.inv}/meta/sectores/${k}`).set({ creado: Date.now(), por: S.quien || '' }).catch(fallo);
+    if (!S.inv) { aviso('Esperá un segundo: todavía se está conectando', 'warn'); return; }
+    // Si ya existe con otras mayúsculas o acentos ("Prueba 1" / "prueba 1"), se usa el que ya está
+    const igual = sectores().find(x => nz(x).trim() === nz(k).trim());
+    if (igual) { usarSector(igual); return; }
+    db.ref(`${RAIZ}/${S.inv}/meta/sectores/${k}`).set({ creado: Date.now(), por: quienAhora() }).catch(fallo);
     usarSector(k);
   }
   function renombrarSector(viejo){
@@ -27802,8 +27830,13 @@ function _edMarcarFiltrosActivos(){
     q(v, ya){ S.q = v; clearTimeout(S._tq); if (ya) pintarResultados(); else S._tq = setTimeout(pintarResultados, 250); },
     qRes(v){ S.qRes = v; S._focoRes = true; clearTimeout(S._tr); S._tr = setTimeout(pintarResumen, 150); },
     setQuien(v){ S.quien = v.trim(); try { localStorage.setItem(LS_QUIEN, S.quien); } catch (e) {} const a = document.getElementById('inv-aviso-quien'); if (a && S.quien) a.innerHTML = ''; },
-    elegirInv(id){ if (id && id !== S.inv) escucharInv(id); },
-    nuevoInv(){ const n = prompt('Nombre del inventario nuevo (los anteriores quedan guardados):', 'Inventario ' + new Date().getFullYear()); if (n && n.trim()) crearInv(n.trim()); },
+    elegirInv(id){
+      if (!id || id === S.inv) return;
+      const n = (S.invs[id] || {}).nombre || id;
+      if (!confirm(`¿Pasar a "${n}"? Se cambia para todos los dispositivos (PC y celulares).`)) { pintarHead(); return; }
+      db.ref(ACTIVO).set(id).catch(fallo);
+    },
+    nuevoInv(){ const n = prompt('Nombre del inventario NUEVO. Pasa a ser el que usan todos los dispositivos (los anteriores quedan guardados):', 'Inventario ' + new Date().getFullYear()); if (n && n.trim()) crearInv(n.trim()); },
     panelSectores, cerrarSectores, usarSector, crearSector, renombrarSector, confirmarRenombre, borrarSector,
     ficha(sku){ abrirFicha({ sku }); },
     manual(){ if (!S.sector) { aviso('Elegí el sector primero', 'warn'); return; } abrirFicha({ manual: true }); },
@@ -27885,6 +27918,7 @@ function _edMarcarFiltrosActivos(){
     inp.focus();
   }
   function guardarRapido(sku, n){
+    if (!S.inv) { aviso('Esperá un segundo: todavía se está conectando', 'warn'); return; }
     const it = catalogoBySku.get(sku), desc = it ? it.n : sku;
     const dest = delSector(sku).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
     if (dest) {
