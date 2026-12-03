@@ -20052,6 +20052,12 @@ function _edRenderDesktopPanel(container, rol, hoy) {
           style="padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;border:1px solid var(--border2);background:var(--surface2);color:var(--text);">
           ${_edFiltros.soloPendienteVerificar?'☑':'☐'} Solo pendientes de verificar
         </button>` : ''}
+        ${(typeof _edPuedePagoEnvio === 'function' && _edPuedePagoEnvio()) ? `
+        <button onclick="_edFiltros.soloEnvioSinPagar=!_edFiltros.soloEnvioSinPagar;if(_edFiltros.soloEnvioSinPagar)_edFiltros.fecha='';edRenderLista()"
+          title="Envíos con costo cargado que todavía no se marcaron como pagados (💳 Pago). Al activarlo muestra todas las fechas."
+          style="padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;border:1px solid var(--border2);background:var(--surface2);color:var(--text);">
+          ${_edFiltros.soloEnvioSinPagar?'☑':'☐'} Solo envíos sin pagar${(() => { const n = (_edEnvios || []).filter(x => Number(x.costoEnvio) > 0 && !x.costoPagado).length; return n ? ` <span style="background:#f59e0b;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;margin-left:3px;">${n}</span>` : ''; })()}
+        </button>` : ''}
         ${rol !== 'repartidor' ? `
         <div style="display:flex;gap:4px;margin-left:auto;">
           <button onclick="edSetVista('lista')" id="ed-btn-lista" class="ed-vista-btn${_edFiltros.vista==='lista'?' active':''}"
@@ -20554,6 +20560,7 @@ function edRenderCardMobile(e, color) {
     + (e.costoEnvio
         ? '<span id="ed-mob-costo-val-' + e.id + '" style="font-size:12px;font-weight:700;color:var(--text);">$ ' + Number(e.costoEnvio).toLocaleString('es-AR') + '</span>'
           + '<button onclick="event.stopPropagation();(function(){var valEl=document.getElementById(\'ed-mob-costo-val-' + e.id + '\');var inp=document.createElement(\'input\');inp.type=\'number\';inp.min=\'0\';inp.value=\'' + e.costoEnvio + '\';inp.style=\'width:90px;padding:3px 7px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-size:12px;font-weight:600;text-align:right;outline:none;\';inp.onblur=function(){var v=inp.value?Number(inp.value):null;var idx=_edEnvios.findIndex(function(x){return x.id===\'' + e.id + '\'});if(idx>=0){var _autor=authCurrentUser?.name||\'\';\_edEnvios[idx].costoEnvio=v;_edEnvios[idx].updatedAt=Date.now();if(!_edEnvios[idx].estadoLog)_edEnvios[idx].estadoLog=[];_edEnvios[idx].estadoLog.push({estado:\'costo_editado\',label:\'Costo actualizado: $ \'+(v?v.toLocaleString(\'es-AR\'):\'—\'),icon:\'📦\',ts:Date.now(),autor:_autor,esNotaEdicion:true});edSaveEnvioById(\'' + e.id + '\');}edRenderLista();};valEl.replaceWith(inp);this.remove();inp.focus();inp.select();})()" style="background:none;border:none;cursor:pointer;font-size:11px;color:var(--text3);padding:0 2px;">✏️</button>'
+          + _edPagoEnvioHtml(e)
         : '<input type="number" min="0" placeholder="0" onblur="(function(el){if(!el.value)return;var idx=_edEnvios.findIndex(function(x){return x.id===\'' + e.id + '\'});if(idx<0)return;var _v=Number(el.value);var _autor=authCurrentUser?.name||\'\';\_edEnvios[idx].costoEnvio=_v;_edEnvios[idx].updatedAt=Date.now();if(!_edEnvios[idx].estadoLog)_edEnvios[idx].estadoLog=[];_edEnvios[idx].estadoLog.push({estado:\'costo_cargado\',label:\'Costo del envío: $ \'+_v.toLocaleString(\'es-AR\'),icon:\'📦\',ts:Date.now(),autor:_autor,esNotaEdicion:true});edSaveEnvioById(\'' + e.id + '\');edRenderLista();})(this)" onkeydown="if(event.key===\'Enter\')this.blur()" onclick="event.stopPropagation()" style="width:90px;padding:3px 7px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-size:12px;font-weight:600;text-align:right;outline:none;">'
       )
     + '</div>'
@@ -20617,6 +20624,7 @@ function edRenderListaMobile(contenidoEl) {
     if (_edFiltros.transporte !== 'todos' && (e.transporte || '') !== _edFiltros.transporte) return false;
     if (_edFiltros.cobro !== 'todos' && !(_edFiltros.cobro === 'efectivo_dolares' ? (e.cobro === 'efectivo' || e.cobro === 'dolares') : (e.cobro || '') === _edFiltros.cobro)) return false;
     if (_edFiltros.soloPendienteVerificar && ((e.cobro !== 'efectivo' && e.cobro !== 'dolares') || e.cobroVerificado)) return false;
+    if (_edFiltros.soloEnvioSinPagar && (!(Number(e.costoEnvio) > 0) || e.costoPagado)) return false;
     if (busq) {
       const nombre = (e.cliente || '').toLowerCase();
       const nro    = String(e.nroPedido || '').toLowerCase();
@@ -20713,6 +20721,7 @@ function edRenderListaMobile(contenidoEl) {
       <div style="width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0;"></div>
       <span style="font-size:13px;font-weight:700;color:var(--text);">${escHtml(nombre)}</span>
       <span style="font-size:12px;color:var(--text3);">(${visibles.length}${ocultos.length ? ' · ' + ocultos.length + ' oculto' + (ocultos.length > 1 ? 's' : '') : ''})</span>
+      ${_edAPagarTransportistaHtml(reprtId)}
     </div>`;
 
     // Sección ocultos — arriba
@@ -20805,6 +20814,7 @@ function edRenderLista() {
     if (_edFiltros.transporte !== 'todos' && (e.transporte || '') !== _edFiltros.transporte) return false;
     if (_edFiltros.cobro !== 'todos' && !(_edFiltros.cobro === 'efectivo_dolares' ? (e.cobro === 'efectivo' || e.cobro === 'dolares') : (e.cobro || '') === _edFiltros.cobro)) return false;
     if (_edFiltros.soloPendienteVerificar && ((e.cobro !== 'efectivo' && e.cobro !== 'dolares') || e.cobroVerificado)) return false;
+    if (_edFiltros.soloEnvioSinPagar && (!(Number(e.costoEnvio) > 0) || e.costoPagado)) return false;
     // Búsqueda por nombre o N° pedido
     if (busq) {
       const nombre = (e.cliente || '').toLowerCase();
@@ -20950,6 +20960,7 @@ function edRenderLista() {
           <div style="width:12px;height:12px;border-radius:50%;background:${reprtColor};flex-shrink:0;"></div>
           <span style="font-size:14px;font-weight:700;color:var(--text);">${escHtml(reprtNombre)}</span>
           <span style="font-size:12px;color:var(--text3);">(${_visiblesD.length} envío${_visiblesD.length !== 1 ? 's' : ''}${_ocBadge})</span>
+          ${_edAPagarTransportistaHtml(reprtId)}
           <span style="margin-left:4px;font-size:11px;color:var(--text3);transition:transform .2s;display:inline-block;transform:rotate(${_colapsado ? '-90' : '0'}deg);">▾</span>
         </div>
         ${_colapsado ? '' : _ocultosSection + (_edFiltros.vista === 'cuadricula'
@@ -21572,6 +21583,7 @@ function edRenderCard(e, color) {
           })()" style="background:none;border:none;cursor:pointer;font-size:11px;color:var(--text3);padding:0 2px;" title="Editar">✏️</button>
           ${authCurrentUser?.role === 'admin' ? `<button onclick="event.stopPropagation();if(!confirm('¿Eliminar el costo del envío?'))return;(function(){const idx=_edEnvios.findIndex(x=>x.id==='${e.id}');if(idx<0)return;_edEnvios[idx].costoEnvio=null;_edEnvios[idx].updatedAt=Date.now();edSaveEnvioById('${e.id}');edRenderLista();})()" style="background:none;border:none;cursor:pointer;font-size:11px;color:#ef4444;padding:0 2px;" title="Eliminar costo">🗑</button>` : ''}
           `}
+          ${_edPagoEnvioHtml(e)}
         ` : edEsSoloLectura() ? `
           <span style="font-size:12px;color:var(--text3);">—</span>
         ` : `
@@ -22398,6 +22410,77 @@ function edSetTipoEntrega(tipo) {
   }
   if (dirInput) dirInput.placeholder = tipo === 'sucursal' ? 'Ej: Sucursal CABA - Av. Directorio 123' : 'Calle, número, ciudad';
 }
+
+// ── Pago del costo del envío — lo marcan Deposito Central, Alex Samandjian y el admin Juan Martin Gaffuri (como "Verificar cobro") ──
+// Queda guardado quién lo marcó y cuándo. Se puede deshacer (queda anotado). Hay un filtro
+// "Solo envíos sin pagar" con los que tienen costo cargado y todavía no están marcados como pagados.
+const ED_USUARIOS_PAGO_ENVIO = ['Deposito Central', 'Alex Samandjian', 'Juan Martin Gaffuri'];
+function _edPuedePagoEnvio() { return ED_USUARIOS_PAGO_ENVIO.includes(authCurrentUser?.name || ''); }
+window._edPuedePagoEnvio = _edPuedePagoEnvio;
+function edMarcarEnvioPagado(id) {
+  if (!_edPuedePagoEnvio()) return;
+  const idx = _edEnvios.findIndex(x => x.id === id);
+  if (idx < 0) return;
+  const env = _edEnvios[idx];
+  env.costoPagado = true;
+  env.costoPagadoPor = authCurrentUser.name;
+  env.costoPagadoTs = Date.now();
+  env.updatedAt = Date.now();
+  if (!env.estadoLog) env.estadoLog = [];
+  env.estadoLog.push({ estado: 'costo_pagado', label: 'Envío pagado: $ ' + Number(env.costoEnvio || 0).toLocaleString('es-AR'), icon: '💳', ts: Date.now(), autor: authCurrentUser.name, esNotaEdicion: true });
+  edSaveEnvioById(id);
+  edRenderLista();
+  showToast('✅ Envío marcado como pagado', 'ok');
+}
+window.edMarcarEnvioPagado = edMarcarEnvioPagado;
+function edDeshacerEnvioPagado(id) {
+  if (!_edPuedePagoEnvio()) return;
+  const idx = _edEnvios.findIndex(x => x.id === id);
+  if (idx < 0 || !_edEnvios[idx].costoPagado) return;
+  const env = _edEnvios[idx];
+  const nombre = (env.cliente || 'este envío').replace(/\s+N[°º]\s*\d+.*$/i, '').trim();
+  if (!confirm('¿Deshacer el pago del envío de ' + nombre + '?\n\nVuelve a quedar como "pendiente de pago".')) return;
+  env.costoPagadoDeshecho = { por: authCurrentUser.name, ts: Date.now(), pagadoPor: env.costoPagadoPor || null, pagadoTs: env.costoPagadoTs || null };
+  env.costoPagado = false;
+  delete env.costoPagadoPor;
+  delete env.costoPagadoTs;
+  env.updatedAt = Date.now();
+  if (!env.estadoLog) env.estadoLog = [];
+  env.estadoLog.push({ estado: 'costo_pago_deshecho', label: 'Pago del envío deshecho', icon: '↩', ts: Date.now(), autor: authCurrentUser.name, esNotaEdicion: true });
+  edSaveEnvioById(id);
+  edRenderLista();
+  showToast('↩ El envío vuelve a quedar pendiente de pago', 'ok');
+}
+window.edDeshacerEnvioPagado = edDeshacerEnvioPagado;
+// Lo que se muestra al lado del costo: "💳 Pago" (para quien puede marcarlo) o "✅ Pagado por … · fecha"
+function _edPagoEnvioHtml(e) {
+  if (!e || !(Number(e.costoEnvio) > 0)) return '';
+  const puede = _edPuedePagoEnvio();
+  if (e.costoPagado) {
+    const f = e.costoPagadoTs ? (d => d.getDate() + '/' + (d.getMonth() + 1) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'))(new Date(e.costoPagadoTs)) : '';
+    return '<span style="font-size:11px;font-weight:700;color:#10b981;white-space:nowrap;">✅ Pagado' + (e.costoPagadoPor ? ' por ' + escHtml(e.costoPagadoPor) : '') + (f ? ' · ' + f : '') + '</span>'
+      + (puede ? '<button onclick="event.stopPropagation();edDeshacerEnvioPagado(\'' + e.id + '\')" title="Deshacer el pago de este envío" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid #94a3b8;background:transparent;color:#94a3b8;cursor:pointer;white-space:nowrap;">↩ Deshacer</button>' : '');
+  }
+  return puede ? '<button onclick="event.stopPropagation();edMarcarEnvioPagado(\'' + e.id + '\')" title="Marcar el costo del envío como pagado" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;border:1px solid #10b981;background:rgba(16,185,129,.12);color:#10b981;cursor:pointer;white-space:nowrap;">💳 Pago</button>' : '';
+}
+window._edPagoEnvioHtml = _edPagoEnvioHtml;
+// Al lado del nombre del transportista: cuánto falta pagarle. Suma el costo del envío de sus envíos
+// ENTREGADOS (de todas las fechas) que todavía no están marcados con 💳 Pago; al marcar uno, baja solo.
+function _edAPagarTransportistaHtml(reprtId) {
+  if (!_edPuedePagoEnvio() || !reprtId || reprtId === 'resultados_busqueda') return '';
+  let falta = 0, pagado = 0, nFalta = 0;
+  (_edEnvios || []).forEach(x => {
+    if (x.repartidorId !== reprtId || x.estado !== 'entregado' || !(Number(x.costoEnvio) > 0)) return;
+    if (x.costoPagado) pagado += Number(x.costoEnvio); else { falta += Number(x.costoEnvio); nFalta++; }
+  });
+  if (!falta && !pagado) return '';
+  const $f = v => '$ ' + Number(v).toLocaleString('es-AR');
+  const tip = 'Envíos entregados (todas las fechas) · Total ' + $f(falta + pagado) + ' · Pagado ' + $f(pagado) + ' · Falta ' + $f(falta) + (nFalta ? ' (' + nFalta + ' envío' + (nFalta !== 1 ? 's' : '') + ')' : '');
+  return falta
+    ? '<span title="' + tip + '" style="font-size:12px;font-weight:800;color:#f59e0b;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">💰 A pagar: ' + $f(falta) + '</span>'
+    : '<span title="' + tip + '" style="font-size:12px;font-weight:800;color:#10b981;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);border-radius:99px;padding:2px 10px;white-space:nowrap;">✅ Todo pagado</span>';
+}
+window._edAPagarTransportistaHtml = _edAPagarTransportistaHtml;
 
 // ── Verificar cobro (efectivo) del envío — exclusivo de Alex Samandjian, queda fijo una vez marcado ──
 function edToggleCobroVerificado(id) {
@@ -27057,6 +27140,12 @@ function _edMarcarFiltrosActivos(){
     ['repartidor', 'estado', 'transporte', 'cobro'].forEach(k => marcar(document.getElementById('ed-fil-' + k), F[k] && F[k] !== 'todos'));
     document.querySelectorAll('#ed-search').forEach(el => marcar(el, (F.busqueda || '').trim()));
     document.querySelectorAll('button[onclick*="soloPendienteVerificar=!"]').forEach(el => marcar(el, F.soloPendienteVerificar));
+    document.querySelectorAll('button[onclick*="soloEnvioSinPagar=!"]').forEach(el => {
+      marcar(el, F.soloEnvioSinPagar);
+      // la barra de filtros no se vuelve a dibujar con cada cambio: se actualizan el tilde y el contador acá
+      const n = (typeof _edEnvios !== 'undefined' ? _edEnvios : []).filter(x => Number(x.costoEnvio) > 0 && !x.costoPagado).length;
+      el.innerHTML = (F.soloEnvioSinPagar ? '☑' : '☐') + ' Solo envíos sin pagar' + (n ? ' <span style="background:#f59e0b;color:#000;font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px;margin-left:3px;">' + n + '</span>' : '');
+    });
     document.querySelectorAll('input[onchange*="buscarTodasFechas"]').forEach(el => marcar(el.closest('label'), F.buscarTodasFechas));
     // Fecha: titila "Hoy" si está en el día de hoy, o "Todos" si no hay fecha elegida
     const d = new Date(), hoyLocal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hoyUTC = d.toISOString().slice(0, 10);
