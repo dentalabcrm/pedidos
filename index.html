@@ -28166,7 +28166,22 @@ function _edMarcarFiltrosActivos(){
     const r = palabrasACifras(toks).join('');
     return /^\d+$/.test(r) ? parseInt(r, 10) : null;
   };
-  function vozEstado(html){ const e = $('inv-voz-estado'); if (e) { e.style.display = html ? 'block' : 'none'; e.innerHTML = html || ''; } }
+  function vozEstado(html){
+    const e = $('inv-voz-estado'); if (e) { e.style.display = html ? 'block' : 'none'; e.innerHTML = html || ''; }
+    // Cartel flotante: se ve también con la ficha abierta (el de abajo del buscador queda tapado)
+    let f = document.getElementById('inv-voz-flot');
+    if (!html || !VOZ.on) { if (f) f.remove(); return; }
+    if (!f) { f = document.createElement('div'); f.id = 'inv-voz-flot'; f.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9400;background:#0f172a;color:#fff;font:600 13px "DM Sans",sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.3);pointer-events:none;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'; document.body.appendChild(f); }
+    f.innerHTML = html;
+  }
+  // Cantidad dicha en la ficha: "5", "cinco", "son 5", "5 unidades", "mil dos", "1 2"
+  function cantDeFrase(t){
+    const sinRelleno = vozNorm(t).replace(/\b(cantidad|son|hay|pone|pon|poner|unidades|unidad|cajas|caja|cuenta)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!sinRelleno) return null;
+    let n = vozNum(sinRelleno);
+    if (n == null) { const d = vozCodigo(sinRelleno).match(/^\D*(\d+)\D*$/); if (d) n = parseInt(d[1], 10); }
+    return n;
+  }
   function vozBoton(){ const b = $('inv-voz-btn'); if (b) { b.classList.toggle('ok', VOZ.on); b.textContent = VOZ.on ? '🎤 Escuchando' : '🎤'; b.title = VOZ.on ? 'Tocá para apagar el micrófono (o decí "parar")' : 'Contar por voz (manos libres)'; } }
   function vozCardActual(){ const cs = [...document.querySelectorAll('#inv-res .inv-card')]; return cs[S.sel >= 0 ? S.sel : 0] || null; }
   function vozMarcar(d){ const cs = [...document.querySelectorAll('#inv-res .inv-card')]; if (!cs.length) return; S.sel = Math.max(0, Math.min(cs.length - 1, (S.sel < 0 ? 0 : S.sel) + d)); /* sin marca, el actual es el primero */ cs.forEach((c, i) => c.classList.toggle('kb', i === S.sel)); cs[S.sel].scrollIntoView({ block: 'nearest' }); }
@@ -28191,9 +28206,7 @@ function _edMarcarFiltrosActivos(){
       const obs = { vencido: 'Vencido', roto: 'Roto', discontinuado: 'Discontinuado', 'sin etiqueta': 'Sin etiqueta', muestra: 'Muestra' };
       if (obs[t]) { const b = [...document.querySelectorAll('#inv-ficha .inv-obs button')].find(x => x.dataset.v === obs[t]); if (b) b.click(); return true; }
       // Cantidad: el número solo ("4", "cuatro", "mil dos") o con palabras alrededor ("son 4", "4 unidades", "poné 4")
-      const sinRelleno = t.replace(/\b(cantidad|son|hay|pone|pon|poner|pone|unidades|unidad|cajas|caja|cuenta)\b/g, ' ').replace(/\s+/g, ' ').trim();
-      let n = vozNum(sinRelleno);
-      if (n == null) { const d = vozCodigo(sinRelleno).match(/^\D*(\d+)\D*$/); if (d) n = parseInt(d[1], 10); }
+      const n = cantDeFrase(t);
       if (n != null) { $('inv-f-cant').value = n; _inv.totSuma(); return true; }
       return true; // con la ficha abierta, lo que no se entiende no se busca
     }
@@ -28238,7 +28251,16 @@ function _edMarcarFiltrosActivos(){
     rec.onresult = ev => {
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const txt = String(ev.results[i][0].transcript || '').trim(); if (!txt) continue;
-        if (!ev.results[i].isFinal) { vozEstado(`🎤 <i>${esc(txt)}…</i>`); continue; }
+        if (!ev.results[i].isFinal) {
+          vozEstado(`🎤 <i>${esc(txt)}…</i>`);
+          // Chrome en la PC a veces no "cierra" un número corto dicho solo ("5"): con la ficha abierta,
+          // si lo que se está escuchando es solo un número, se pone ya en la cantidad.
+          if (document.getElementById('inv-ficha-bd') && $('inv-f-cant') && /^[\s\d]+$|^[a-záéíóú\s]+$/i.test(txt)) {
+            const nv = /^[\s\d]+$/.test(txt) ? parseInt(txt.replace(/\s+/g, ''), 10) : vozNum(vozNorm(txt));
+            if (nv != null && !isNaN(nv)) { $('inv-f-cant').value = nv; _inv.totSuma(); }
+          }
+          continue;
+        }
         vozEstado(`🎤 Escuché: <b>${esc(txt)}</b>`);
         if (vozComando(txt)) continue;
         const q = $('inv-q'); if (q) { q.value = vozCodigo(txt); _inv.q(q.value, true); }
@@ -28251,7 +28273,7 @@ function _edMarcarFiltrosActivos(){
     rec.onend = () => { if (VOZ.on) setTimeout(vozIniciar, 250); }; // el navegador corta solo cada tanto: se vuelve a prender
     try { rec.start(); } catch (e) { setTimeout(vozIniciar, 500); }
   }
-  function vozApagar(){ VOZ.on = false; try { VOZ.rec && VOZ.rec.stop(); } catch (e) {} VOZ.rec = null; vozBoton(); vozEstado(''); }
+  function vozApagar(){ document.getElementById('inv-voz-flot')?.remove(); VOZ.on = false; try { VOZ.rec && VOZ.rec.stop(); } catch (e) {} VOZ.rec = null; vozBoton(); vozEstado(''); }
 
   // ── API para los botones ──
   window._inv = {
