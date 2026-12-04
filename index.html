@@ -28089,7 +28089,7 @@ function _edMarcarFiltrosActivos(){
   const vozSoportada = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const vozNorm = t => nz(String(t || '').replace(/[.,;:¡!¿?]+/g, ' ')).replace(/\s+/g, ' ').trim();
   const NUM = { cero:0, un:1, uno:1, una:1, dos:2, tres:3, cuatro:4, cinco:5, seis:6, siete:7, ocho:8, nueve:9, diez:10, once:11, doce:12, trece:13, catorce:14, quince:15, dieciseis:16, diecisiete:17, dieciocho:18, diecinueve:19, veinte:20, veintiuno:21, veintidos:22, veintitres:23, veinticuatro:24, veinticinco:25, treinta:30, cuarenta:40, cincuenta:50, sesenta:60, setenta:70, ochenta:80, noventa:90, cien:100 };
-  const vozNum = t => { t = String(t || '').trim(); if (/^\d+$/.test(t)) return parseInt(t, 10); const p = t.split(/\s+y\s+|\s+/).filter(Boolean); if (!p.length) return null; let n = 0; for (const x of p) { if (!(x in NUM)) return null; n += NUM[x]; } return n; };
+  const vozNum = t => { t = String(t || '').trim(); if (/^[\d\s]+$/.test(t)) return parseInt(t.replace(/\s+/g, ''), 10); const p = t.split(/\s+y\s+|\s+/).filter(Boolean); if (!p.length) return null; let n = 0; for (const x of p) { if (!(x in NUM)) return null; n += NUM[x]; } return n; };
   function vozEstado(html){ const e = $('inv-voz-estado'); if (e) { e.style.display = html ? 'block' : 'none'; e.innerHTML = html || ''; } }
   function vozBoton(){ const b = $('inv-voz-btn'); if (b) { b.classList.toggle('ok', VOZ.on); b.textContent = VOZ.on ? '🎤 Escuchando' : '🎤'; b.title = VOZ.on ? 'Tocá para apagar el micrófono (o decí "parar")' : 'Contar por voz (manos libres)'; } }
   function vozCardActual(){ const cs = [...document.querySelectorAll('#inv-res .inv-card')]; return cs[S.sel >= 0 ? S.sel : 0] || null; }
@@ -28126,6 +28126,14 @@ function _edMarcarFiltrosActivos(){
     }
     return false;
   }
+  // Códigos dichos de a partes: "32 7 91" → "32791" · "32791 guion F" → "32791-F" · "251 guion neg" → "251-NEG".
+  // Los números que van seguidos se juntan en uno solo (el dictado los separa con espacios).
+  function vozCodigo(txt){
+    let t = String(txt || '').replace(/[.,;:¡!¿?]+/g, ' ').replace(/\s+/g, ' ').trim();
+    t = t.replace(/\d+(?:\s+\d+)+/g, m => m.replace(/\s+/g, ''));                 // 32 7 91 → 32791
+    t = t.replace(/(\d)\s*(?:gui[oó]n|menos|-)\s*([a-z0-9]+)/gi, (m, a, b) => a + '-' + b.toUpperCase()); // 32791 guion f → 32791-F
+    return t;
+  }
   function vozIniciar(){
     if (!VOZ.on) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -28136,7 +28144,7 @@ function _edMarcarFiltrosActivos(){
         if (!ev.results[i].isFinal) { vozEstado(`🎤 <i>${esc(txt)}…</i>`); continue; }
         vozEstado(`🎤 Escuché: <b>${esc(txt)}</b>`);
         if (vozComando(txt)) continue;
-        const q = $('inv-q'); if (q) { q.value = txt.replace(/[.¡!¿?]+$/g, ''); _inv.q(q.value, true); }
+        const q = $('inv-q'); if (q) { q.value = vozCodigo(txt); _inv.q(q.value, true); }
       }
     };
     rec.onerror = ev => {
