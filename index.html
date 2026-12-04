@@ -11841,7 +11841,7 @@ document.addEventListener('keydown', (e) => {
       ${fila('Ubicación origen*', `<select id="yqc-cedi">${opts(CEDI, p.cedi || 155)}</select>`)}
       <div class="yqc-sec">📄 Datos adicionales</div>
       <div class="yqc-lbl">Observaciones</div>
-      <div class="yqc-chips">${OBS_CHIPS.map(([n, t]) => `<button type="button" data-obs="${n}"${n === 9 ? ' class="azul"' : ''}>${esc(t)}</button>`).join('')}<button type="button" data-obs="mod" class="nar" title="Agrega MODIFICADO V2. AGREGO: encima del texto actual">✏️ MODIFICADO V2</button></div>
+      <div class="yqc-chips">${OBS_CHIPS.map(([n, t]) => `<button type="button" data-obs="${n}"${n === 9 ? ' class="azul"' : ''}>${esc(t)}</button>`).join('')}<button type="button" data-obs="mod" class="nar" title="Agrega MODIFICADO V2. AGREGO: encima del texto actual">✏️ MODIFICADO V2</button><button type="button" data-obs="cargado-jorge" title="Pone en Observaciones: CARGADO: JUAN / RETIRA JORGE">CARGADO: JUAN · RETIRA JORGE</button><button type="button" data-obs="cargado" title="Pone en Observaciones: CARGADO: JUAN">CARGADO: JUAN</button></div>
       <div id="yqc-obs-extra" class="yqc-obs-extra" style="display:none">
         <div data-w="dia"><label>Día</label><input id="yqc-obs-dia" placeholder="Ej: Lunes 24"></div>
         <div><label>Horario</label><input id="yqc-obs-hor" value="12 a 18 hs"></div>
@@ -11930,6 +11930,8 @@ document.addEventListener('keydown', (e) => {
   function aplicarObs(n){
     const ta = $('yqc-obs'), ex = $('yqc-obs-extra');
     if (n === 'mod') { ta.value = 'MODIFICADO V2. AGREGO:\n' + ta.value; _tocados.add('yqc-obs'); return; }
+    if (n === 'cargado-jorge') { ta.value = 'CARGADO: JUAN\nRETIRA JORGE'; _tocados.add('yqc-obs'); return; }
+    if (n === 'cargado') { ta.value = 'CARGADO: JUAN'; _tocados.add('yqc-obs'); return; }
     n = Number(n); _obsModo = n;
     document.querySelectorAll('#yqc-ped [data-obs]').forEach(b => b.classList.toggle('on', Number(b.dataset.obs) === n));
     if (OBS_RETIRA[n]) {
