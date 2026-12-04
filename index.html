@@ -27525,7 +27525,10 @@ function _edMarcarFiltrosActivos(){
         <div id="inv-aviso-quien"></div>
         <div class="inv-buscar">
           <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad (Shift+Q: cantidad rápida)" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
+          <button class="inv-btn" id="inv-voz-btn" onclick="_inv.voz()" title="Contar por voz (manos libres)" style="${vozSoportada() ? '' : 'display:none;'}">${VOZ.on ? '🎤 Escuchando' : '🎤'}</button>
           <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
+        </div>
+        <div id="inv-voz-estado" style="display:none;font-size:12.5px;color:var(--text2);margin:-4px 0 10px;padding:6px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;">
         </div>
         <div id="inv-res"></div>`;
       q = $('inv-q'); foco = true;
@@ -28073,6 +28076,78 @@ function _edMarcarFiltrosActivos(){
     if (S.sector === sec) { S.sector = ''; try { localStorage.removeItem(LS_SECTOR); } catch (e) {} pintar(); }
   }
 
+  // ── Voz (manos libres) ── Tocás 🎤 una vez y queda escuchando hasta que lo apagues o digas "parar".
+  //   · Decís el producto o el SKU → lo busca.
+  //   · "cantidad 5" / "son 5" / "5 unidades" → carga 5 del producto marcado (o el primero) — si ya
+  //     estaba contado, se SUMA. Con la ficha abierta, un número solo pone la cantidad.
+  //   · "abrir" → abre la ficha del marcado/primero · "siguiente" / "anterior" → mueve la marca.
+  //   · En la ficha: "guardar", "cancelar", "sumar", "quitar", "otro lote", el vencimiento
+  //     ("no corresponde", "2028", "julio a diciembre", "abril a junio", "antes de marzo") y las
+  //     observaciones ("vencido", "roto", "discontinuado", "sin etiqueta", "muestra").
+  //   · "borrar" / "limpiar" → vacía el buscador · "parar" → apaga el micrófono.
+  const VOZ = { rec: null, on: false };
+  const vozSoportada = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const vozNorm = t => nz(String(t || '').replace(/[.,;:¡!¿?]+/g, ' ')).replace(/\s+/g, ' ').trim();
+  const NUM = { cero:0, un:1, uno:1, una:1, dos:2, tres:3, cuatro:4, cinco:5, seis:6, siete:7, ocho:8, nueve:9, diez:10, once:11, doce:12, trece:13, catorce:14, quince:15, dieciseis:16, diecisiete:17, dieciocho:18, diecinueve:19, veinte:20, veintiuno:21, veintidos:22, veintitres:23, veinticuatro:24, veinticinco:25, treinta:30, cuarenta:40, cincuenta:50, sesenta:60, setenta:70, ochenta:80, noventa:90, cien:100 };
+  const vozNum = t => { t = String(t || '').trim(); if (/^\d+$/.test(t)) return parseInt(t, 10); const p = t.split(/\s+y\s+|\s+/).filter(Boolean); if (!p.length) return null; let n = 0; for (const x of p) { if (!(x in NUM)) return null; n += NUM[x]; } return n; };
+  function vozEstado(html){ const e = $('inv-voz-estado'); if (e) { e.style.display = html ? 'block' : 'none'; e.innerHTML = html || ''; } }
+  function vozBoton(){ const b = $('inv-voz-btn'); if (b) { b.classList.toggle('ok', VOZ.on); b.textContent = VOZ.on ? '🎤 Escuchando' : '🎤'; b.title = VOZ.on ? 'Tocá para apagar el micrófono (o decí "parar")' : 'Contar por voz (manos libres)'; } }
+  function vozCardActual(){ const cs = [...document.querySelectorAll('#inv-res .inv-card')]; return cs[S.sel >= 0 ? S.sel : 0] || null; }
+  function vozMarcar(d){ const cs = [...document.querySelectorAll('#inv-res .inv-card')]; if (!cs.length) return; S.sel = Math.max(0, Math.min(cs.length - 1, (S.sel < 0 ? 0 : S.sel) + d)); /* sin marca, el actual es el primero */ cs.forEach((c, i) => c.classList.toggle('kb', i === S.sel)); cs[S.sel].scrollIntoView({ block: 'nearest' }); }
+  function vozComando(texto){
+    const t = vozNorm(texto);
+    const ficha = !!document.getElementById('inv-ficha-bd') && !!$('inv-f-cant');
+    if (/^(parar|apagar|stop|chau microfono)$/.test(t)) { _inv.voz(); return true; }
+    if (ficha) {
+      if (/^(guardar|listo|ok|dale|confirmar)$/.test(t)) { guardar(); return true; }
+      if (/^(cancelar|cerrar|salir)$/.test(t)) { cerrarFicha(); return true; }
+      if (/^(sumar|agregar)$/.test(t) && $('inv-modo-sumar')) { _inv.modo('sumar'); return true; }
+      if (/^(quitar|restar|sacar)$/.test(t) && $('inv-modo-quitar')) { _inv.modo('quitar'); return true; }
+      if (/^otro lote( aparte)?$/.test(t) && $('inv-modo-aparte')) { _inv.modo('aparte'); return true; }
+      const venc = { 'no corresponde': 'No corresponde', '2028': 'Vencimiento 2028 en adelante', 'dos mil veintiocho': 'Vencimiento 2028 en adelante', 'julio a diciembre': 'Vencimiento Julio a Diciembre', 'abril a junio': 'Vencimiento Abril a Junio', 'antes de marzo': 'Vencimiento antes de Marzo' };
+      const vk = Object.keys(venc).find(k => t === k || t === 'vencimiento ' + k || t === 'vence ' + k);
+      if (vk) { const b = [...document.querySelectorAll('#inv-ficha .inv-venc button')].find(x => x.dataset.v === venc[vk]); if (b && !b.classList.contains('on')) b.click(); return true; }
+      const obs = { vencido: 'Vencido', roto: 'Roto', discontinuado: 'Discontinuado', 'sin etiqueta': 'Sin etiqueta', muestra: 'Muestra' };
+      if (obs[t]) { const b = [...document.querySelectorAll('#inv-ficha .inv-obs button')].find(x => x.dataset.v === obs[t]); if (b) b.click(); return true; }
+      const m = t.match(/^(?:cantidad |son |hay )?(.+?)(?: unidades?)?$/), n = m ? vozNum(m[1]) : null;
+      if (n != null) { $('inv-f-cant').value = n; _inv.totSuma(); return true; }
+      return true; // con la ficha abierta, lo que no se entiende no se busca
+    }
+    if (/^(borrar|borra|limpiar|limpia)$/.test(t)) { const q = $('inv-q'); if (q) q.value = ''; S.q = ''; pintarResultados(); return true; }
+    if (/^(siguiente|abajo|proximo)$/.test(t)) { vozMarcar(1); return true; }
+    if (/^(anterior|arriba)$/.test(t)) { vozMarcar(-1); return true; }
+    if (/^(abrir|elegir|ese|este)$/.test(t)) { const c = vozCardActual(); if (c) c.click(); else aviso('No hay ningún producto para abrir', 'warn'); return true; }
+    const mc = t.match(/^(?:cantidad|son|hay) (.+?)(?: unidades?)?$/) || t.match(/^(.+?) unidades?$/);
+    if (mc) {
+      const n = vozNum(mc[1]);
+      if (n == null || n <= 0) { aviso('No entendí la cantidad', 'warn'); return true; }
+      const c = vozCardActual(); if (!c) { aviso('Primero decí el producto', 'warn'); return true; }
+      guardarRapido(c.dataset.sku, n); return true;
+    }
+    return false;
+  }
+  function vozIniciar(){
+    if (!VOZ.on) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = new SR(); rec.lang = 'es-AR'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1; VOZ.rec = rec;
+    rec.onresult = ev => {
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const txt = String(ev.results[i][0].transcript || '').trim(); if (!txt) continue;
+        if (!ev.results[i].isFinal) { vozEstado(`🎤 <i>${esc(txt)}…</i>`); continue; }
+        vozEstado(`🎤 Escuché: <b>${esc(txt)}</b>`);
+        if (vozComando(txt)) continue;
+        const q = $('inv-q'); if (q) { q.value = txt.replace(/[.¡!¿?]+$/g, ''); _inv.q(q.value, true); }
+      }
+    };
+    rec.onerror = ev => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { VOZ.on = false; vozBoton(); vozEstado(''); alert('El navegador no tiene permiso para usar el micrófono. Habilitalo en el candado de la barra de direcciones.'); }
+      else if (ev.error === 'network') { VOZ.on = false; vozBoton(); vozEstado(''); alert('El reconocimiento de voz necesita internet.'); }
+    };
+    rec.onend = () => { if (VOZ.on) setTimeout(vozIniciar, 250); }; // el navegador corta solo cada tanto: se vuelve a prender
+    try { rec.start(); } catch (e) { setTimeout(vozIniciar, 500); }
+  }
+  function vozApagar(){ VOZ.on = false; try { VOZ.rec && VOZ.rec.stop(); } catch (e) {} VOZ.rec = null; vozBoton(); vozEstado(''); }
+
   // ── API para los botones ──
   window._inv = {
     tab(t){ S.tab = t; pintar(); },
@@ -28130,6 +28205,13 @@ function _edMarcarFiltrosActivos(){
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
     mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); if (!TACTIL) i.focus(); _inv.totSuma(); },
     teclaQ,
+    voz(){
+      if (VOZ.on) { vozApagar(); aviso('🎤 Micrófono apagado'); return; }
+      if (!vozSoportada()) { alert('Este navegador no permite reconocimiento de voz. Probá con Chrome, Edge o Safari.'); return; }
+      if (!S.sector) { aviso('Elegí el sector primero', 'warn'); return; }
+      VOZ.on = true; vozBoton(); vozIniciar();
+      vozEstado('🎤 Escuchando… decí el producto y después "cantidad 5". Otros: "abrir", "siguiente", "guardar", "parar".');
+    },
     qCont(v){ S.qCont = v; clearTimeout(S._tqc); S._tqc = setTimeout(pintarContados, 150); },
     // Varios lotes del mismo SKU: elegir a cuál se le suma / quita / cambia el vencimiento
     lote(btn){
@@ -28196,6 +28278,7 @@ function _edMarcarFiltrosActivos(){
     iniciar(); pintar();
   };
   window._invCerrar = function(){
+    try { vozApagar(); } catch (e) {}
     cerrarFicha(); cerrarSectores(); $('inv-root').classList.remove('abierto'); document.documentElement.style.overflow = '';
     if (document.body.classList.contains('inv-abierto')) { document.body.classList.remove('inv-abierto'); const y = S.scrollCat || 0; requestAnimationFrame(() => window.scrollTo(0, y)); }
   };
