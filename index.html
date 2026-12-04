@@ -27295,6 +27295,8 @@ function _edMarcarFiltrosActivos(){
   .inv-tabla th{ text-align:left; background:var(--panel2); padding:7px 9px; font-size:11.5px; color:var(--text2); }
   .inv-tabla td{ padding:6px 9px; border-top:1px solid var(--border); vertical-align:top; }
   .inv-tabla-sec td{ vertical-align:middle; }
+  /* Líneas verticales entre columnas (Foto | SKU | Producto | …) */
+  .inv-tabla-sec th + th, .inv-tabla-sec td + td{ border-left:1px solid var(--border); }
   .inv-tabla-sec tr.kb td{ background:#e0f2fe; }
   .inv-tabla-sec tr.kb td:first-child{ box-shadow:inset 4px 0 0 #0284c7; }
   .inv-tabla-sec tr[data-sku]:hover td{ background:#f0f9ff; }
@@ -27342,6 +27344,7 @@ function _edMarcarFiltrosActivos(){
     <h2>📦 Inventario</h2>
     <label class="inv-campo">Inventario <select id="inv-sel" onchange="_inv.elegirInv(this.value)"></select></label>
     <button class="inv-btn" onclick="_inv.nuevoInv()" title="Empezar otro inventario (los anteriores quedan guardados)">＋</button>
+    <button class="inv-btn" onclick="_inv.panelInventarios()" title="Ver y borrar inventarios viejos">🗑</button>
     <label class="inv-campo">Sector <button type="button" id="inv-sector" class="inv-btn" onclick="_inv.panelSectores()" style="min-width:130px;text-align:left;"></button></label>
     <label class="inv-campo">Quién cuenta <input id="inv-quien" placeholder="Tu nombre" style="width:130px" oninput="_inv.setQuien(this.value)" onchange="_inv.setQuien(this.value)"></label>
     <span class="inv-tabs"><button id="inv-tab-contar" onclick="_inv.tab('contar')">Contar</button><button id="inv-tab-resumen" onclick="_inv.tab('resumen')">Resumen</button></span>
@@ -27542,7 +27545,7 @@ function _edMarcarFiltrosActivos(){
       return;
     }
     const ult = conteosArr().filter(c => c.sector === S.sector).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    box.innerHTML = `<div class="inv-tit">Sector ${esc(S.sector)} · ${ult.length} renglón${ult.length !== 1 ? 'es' : ''} · ${new Set(ult.map(c => c.sku)).size} productos · ${ult.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades</div>
+    box.innerHTML = `<div class="inv-tit">Sector ${esc(S.sector)} · ${ult.length} ${ult.length !== 1 ? 'renglones' : 'renglón'} · ${new Set(ult.map(c => c.sku)).size} productos · ${ult.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades</div>
       ${ult.length ? tablaConteos(ult.slice(0, 300)) : `<div style="color:var(--text3);font-size:13px;">Todavía no hay nada contado en este sector.</div>`}`;
   }
 
@@ -27989,7 +27992,7 @@ function _edMarcarFiltrosActivos(){
     box.innerHTML = ss.length ? ss.map(sec => {
       const n = C.filter(c => c.sector === sec).length;
       return `<div class="inv-fila" style="padding:6px 4px;">
-        <button class="inv-btn${sec === S.sector ? ' prim' : ''}" style="flex:1;text-align:left;padding:11px 12px;font-size:14.5px;" onclick="_inv.usarSector(${esc(JSON.stringify(sec))})">${sec === S.sector ? '✓ ' : ''}${esc(sec)} <small style="font-weight:600;opacity:.75">· ${n} renglón${n !== 1 ? 'es' : ''}</small></button>
+        <button class="inv-btn${sec === S.sector ? ' prim' : ''}" style="flex:1;text-align:left;padding:11px 12px;font-size:14.5px;" onclick="_inv.usarSector(${esc(JSON.stringify(sec))})">${sec === S.sector ? '✓ ' : ''}${esc(sec)} <small style="font-weight:600;opacity:.75">· ${n} ${n !== 1 ? 'renglones' : 'renglón'}</small></button>
         <button class="inv-btn" title="Cambiar el nombre" style="padding:11px;" onclick="_inv.renombrarSector(${esc(JSON.stringify(sec))})">✏️</button>
         <button class="inv-btn peligro" title="${n ? 'Tiene cosas contadas: no se puede borrar' : 'Borrar sector'}" style="padding:11px;${n ? 'opacity:.35;' : ''}" onclick="_inv.borrarSector(${esc(JSON.stringify(sec))})">🗑</button></div>`;
     }).join('') : `<div style="color:var(--text3);font-size:13px;padding:6px 2px;">Todavía no hay sectores. Creá el primero abajo.</div>`;
@@ -28063,6 +28066,43 @@ function _edMarcarFiltrosActivos(){
       const n = (S.invs[id] || {}).nombre || id;
       if (!confirm(`¿Pasar a "${n}"? Se cambia para todos los dispositivos (PC y celulares).`)) { pintarHead(); return; }
       db.ref(ACTIVO).set(id).catch(fallo);
+    },
+    // ── Borrar inventarios viejos ── (el que está en uso no se puede borrar: primero hay que pasar a otro)
+    panelInventarios(){
+      document.getElementById('inv-sec-bd')?.remove();
+      const bd = document.createElement('div'); bd.id = 'inv-sec-bd';
+      bd.style.cssText = 'position:fixed;inset:0;z-index:9200;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:12px;';
+      bd.innerHTML = `<div id="inv-ficha" style="max-width:520px;"><div style="display:flex;align-items:center;gap:8px;"><b style="font-size:16px;flex:1;">🗑 Inventarios guardados</b><button class="inv-btn" onclick="document.getElementById('inv-sec-bd').remove()">✕</button></div>
+        <div id="inv-invs-lista" style="margin-top:10px;font-size:13px;color:var(--text3);">⏳ Cargando…</div></div>`;
+      document.body.appendChild(bd);
+      bd.addEventListener('click', e => { if (e.target === bd) bd.remove(); });
+      db.ref(RAIZ).once('value').then(sn => {
+        const todo = sn.val() || {};
+        const ids = [...new Set(Object.keys(S.invs || {}).concat(Object.keys(todo)))];
+        const filas = ids.map(id => {
+          const l = (S.invs || {})[id] || {}, m = (todo[id] || {}).meta || {};
+          const C = Object.values((todo[id] || {}).conteos || {});
+          return { id, nombre: l.nombre || m.nombre || (id === 'null' ? 'Datos sueltos (sin inventario)' : id), creado: l.creado || m.creado || 0, n: C.length, u: C.reduce((a, c) => a + (Number(c && c.cant) || 0), 0), sect: new Set(C.map(c => c && c.sector).filter(Boolean)).size };
+        }).sort((a, b) => (b.creado || 0) - (a.creado || 0));
+        S._invsPanel = filas;
+        const box = document.getElementById('inv-invs-lista'); if (!box) return;
+        box.innerHTML = filas.map(f => `<div class="inv-fila" style="padding:8px 4px;">
+            <div class="t"><b>${esc(f.nombre)}${f.id === S.inv ? ' <span style="color:#059669;font-size:11px;">● EN USO</span>' : ''}</b>
+            <small>${f.creado ? 'Creado ' + new Date(f.creado).toLocaleDateString('es-AR') + ' · ' : ''}${f.n} ${f.n !== 1 ? 'renglones' : 'renglón'} · ${f.u} unidades · ${f.sect} sector${f.sect !== 1 ? 'es' : ''}</small></div>
+            ${f.id === S.inv ? `<span style="font-size:11px;color:var(--text3);max-width:120px;text-align:right;">Para borrarlo, primero pasá a otro</span>`
+              : `<button class="inv-btn peligro" onclick="_inv.borrarInv('${esc(f.id)}')">🗑 Borrar</button>`}</div>`).join('') || 'No hay inventarios.';
+      }).catch(fallo);
+    },
+    borrarInv(id){
+      if (id === S.inv) { aviso('Ese es el inventario en uso: primero pasá a otro', 'warn'); return; }
+      const f = (S._invsPanel || []).find(x => x.id === id) || { nombre: id, n: 0, u: 0 };
+      if (!confirm(`¿Seguro que querés BORRAR "${f.nombre}"?\n\nTiene ${f.n} ${f.n !== 1 ? 'renglones' : 'renglón'} (${f.u} unidades). Se borra para todos los dispositivos y NO se puede deshacer.`)) return;
+      if (f.n > 0) {
+        const t = prompt(`Para confirmar, escribí BORRAR (se pierden ${f.n} renglones de "${f.nombre}"):`, '');
+        if (String(t || '').trim().toUpperCase() !== 'BORRAR') { aviso('No se borró nada', 'warn'); return; }
+      }
+      const up = {}; up[`inventario_lista/${id}`] = null; up[`inventario/${id}`] = null;
+      db.ref('dentalab').update(up).then(() => { aviso(`🗑 "${f.nombre}" borrado`); _inv.panelInventarios(); }).catch(fallo);
     },
     nuevoInv(){ const n = prompt('Nombre del inventario NUEVO. Pasa a ser el que usan todos los dispositivos (los anteriores quedan guardados):', 'Inventario ' + new Date().getFullYear()); if (n && n.trim()) crearInv(n.trim()); },
     panelSectores, cerrarSectores, usarSector, crearSector, renombrarSector, confirmarRenombre, borrarSector,
