@@ -28223,6 +28223,19 @@ function _edMarcarFiltrosActivos(){
     if (/^(parar|apagar|stop|chau microfono)$/.test(t)) { _inv.voz(); return true; }
     if (ficha) {
       if (/^(guardar|listo|ok|dale|confirmar)$/.test(t)) { guardar(); return true; }
+      // N° de serie: "número de serie 45 23 696", "serie MC 0001", "número 4523696" → se agrega como renglón nuevo
+      const ms = t.match(/^(?:numero de serie|nro de serie|n de serie|serie|numero|nro)\s+(.+)$/);
+      if (ms && $('inv-f-serie')) {
+        const cod = vozCodigo(ms[1]).replace(/\s+/g, '').toUpperCase();
+        if (cod) {
+          const ta = $('inv-f-serie');
+          const ya = String(ta.value || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
+          if (!ya.includes(cod)) ta.value = ya.concat([cod]).join('\n');
+          _inv.serieCuenta();
+          vozEstado(`🎤 N° de serie agregado: <b>${esc(cod)}</b>`);
+        }
+        return true;
+      }
       if (/^(cancelar|cerrar|salir)$/.test(t)) { cerrarFicha(); return true; }
       if (/^(sumar|agregar)$/.test(t) && $('inv-modo-sumar')) { _inv.modo('sumar'); return true; }
       if (/^(quitar|restar|sacar)$/.test(t) && $('inv-modo-quitar')) { _inv.modo('quitar'); return true; }
