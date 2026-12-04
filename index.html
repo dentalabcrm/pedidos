@@ -27531,7 +27531,7 @@ function _edMarcarFiltrosActivos(){
           <td style="white-space:nowrap;font-family:'DM Mono',monospace;font-weight:700;color:#0284c7;">${esc(c.sku)}${c.manual ? ' <small style="color:var(--text3);font-family:inherit;">manual</small>' : ''}</td>
           <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
           <td style="white-space:nowrap;">${esc(c.venc || '')}</td>
-          <td>${esc(c.obs || '')}</td>
+          <td>${esc(c.obs || '')}${c.series && c.series.length ? `${c.obs ? '<br>' : ''}<small style="font-family:'DM Mono',monospace;color:var(--text2);">N° serie: ${c.series.map(esc).join(', ')}</small>` : ''}</td>
           <td style="white-space:nowrap;color:var(--text3);">${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? `<br><b style="color:#059669">ajustes ${c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + esc(x.cant)) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ')}</b>` : ''}</td>
           <td class="num" style="font-size:16px;font-weight:800;">${esc(c.cant)}</td>
           <td style="white-space:nowrap;text-align:right;"><button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button> <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></td>
@@ -27605,7 +27605,7 @@ function _edMarcarFiltrosActivos(){
     const ult = conteosArr().filter(c => c.sector === S.sector).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     tit.innerHTML = `Sector ${esc(S.sector)} · ${ult.length} ${ult.length !== 1 ? 'renglones' : 'renglón'} · ${new Set(ult.map(c => c.sku)).size} productos · ${ult.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades`;
     const toks = nz(S.qCont || '').trim().split(/\s+/).filter(Boolean);
-    const vis = toks.length ? ult.filter(c => { const it = catalogoBySku.get(c.sku); const h = nz([c.sku, c.desc, it && it.n, c.venc, c.obs, c.quien].join(' ')); return toks.every(t => h.includes(t)); }) : ult;
+    const vis = toks.length ? ult.filter(c => { const it = catalogoBySku.get(c.sku); const h = nz([c.sku, c.desc, it && it.n, c.venc, c.obs, c.quien, (c.series || []).join(' ')].join(' ')); return toks.every(t => h.includes(t)); }) : ult;
     tab.innerHTML = !ult.length ? `<div style="color:var(--text3);font-size:13px;">Todavía no hay nada contado en este sector.</div>`
       : !vis.length ? `<div class="inv-aviso">Nada de lo contado coincide con "${esc(S.qCont)}".</div>`
       : (toks.length ? `<div style="font-size:12px;color:var(--text3);margin-bottom:6px;">${vis.length} de ${ult.length} · ${vis.reduce((a, c) => a + (Number(c.cant) || 0), 0)} unidades</div>` : '') + tablaConteos(vis.slice(0, 300));
@@ -27665,6 +27665,9 @@ function _edMarcarFiltrosActivos(){
       <label class="inv-lbl">OBSERVACIONES (opcional)</label>
       <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${base && (base.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
       <input id="inv-f-obs" data-nav class="inv-in" value="${esc(base ? base.obs || '' : '')}" placeholder="Algo para aclarar">
+      <label class="inv-lbl">N° DE SERIE (opcional · equipos)</label>
+      <textarea id="inv-f-serie" data-nav class="inv-in" rows="2" style="resize:vertical;font-family:'DM Mono',monospace;" placeholder="Uno por renglón (o separados por coma). Con lector de códigos: escaneá uno tras otro" oninput="_inv.serieCuenta()">${esc(((base && base.series) || []).join('\n'))}</textarea>
+      <div id="inv-f-serie-n" style="font-size:11.5px;color:var(--text3);margin-top:3px;">${(base && base.series && base.series.length) ? base.series.length + ' número' + (base.series.length !== 1 ? 's' : '') + ' de serie' : ''}</div>
       <input type="hidden" id="inv-f-id" value="${esc(opt.id || '')}"><input type="hidden" id="inv-f-skufijo" value="${esc(manual ? '' : sku)}">
       <div class="inv-ficha-pie">
         <button class="inv-btn" style="flex:1;padding:12px;" onclick="_inv.cerrarFicha()">Cancelar</button>
@@ -27726,6 +27729,12 @@ function _edMarcarFiltrosActivos(){
     const fila = filas.find(f => f === act || f.contains(act));
     const k = e.key;
     const enChips = !!(fila && fila.classList.contains('inv-chips'));
+    // En el cuadro de N° de serie: Enter = renglón nuevo (el lector de códigos manda Enter), las flechas mueven el cursor
+    if (act && act.id === 'inv-f-serie') {
+      if (k === 'Enter' && !e.ctrlKey && !e.metaKey) return;
+      if (k === 'ArrowUp' && act.selectionStart > 0) return;
+      if (k === 'ArrowDown' && act.selectionEnd < act.value.length) return;
+    }
     // Enter sobre las opciones (vencimiento / observaciones) las elige; en cualquier otro lado guarda. Ctrl+Enter guarda siempre.
     if (k === 'Enter' && enChips && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
@@ -27751,6 +27760,13 @@ function _edMarcarFiltrosActivos(){
     if (k === ' ') { e.preventDefault(); const b = fila.querySelector('button.kb') || kbChip(fila, 0); if (b) b.click(); }
   }
   function cerrarFicha(){ const habia = document.getElementById('inv-ficha-bd'); if (!habia) return; habia.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
+  // N° de serie: uno por renglón o separados por coma / punto y coma; sin repetidos
+  function leerSeries(){
+    const t = $('inv-f-serie'); if (!t) return [];
+    const out = [];
+    String(t.value || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).forEach(x => { if (!out.includes(x)) out.push(x); });
+    return out;
+  }
   function guardar(){
     if (S._guardando && Date.now() - S._guardando < 700) return; // doble toque = un solo guardado
     if (!S.inv) { aviso('Esperá un segundo: todavía se está conectando', 'warn'); return; }
@@ -27766,7 +27782,7 @@ function _edMarcarFiltrosActivos(){
     const destC = $('inv-f-dest') && S.conteos[$('inv-f-dest').value];
     const desc = manual ? String($('inv-f-desc').value).trim() : (it ? it.n : (id && S.conteos[id] ? S.conteos[id].desc : (destC ? destC.desc || '' : '')));
     if (!sku && !desc) { aviso('Poné el código o la descripción', 'warn'); return; }
-    const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), manual: (manual || !!(destC && destC.manual)) && !it };
+    const obj = { sku: sku || ('SIN-' + Date.now().toString(36)), desc, cant: Number(cantTxt), venc: String($('inv-f-venc').value).trim(), obs: String($('inv-f-obs').value).trim(), series: leerSeries(), manual: (manual || !!(destC && destC.manual)) && !it };
     S._guardando = Date.now();
     let pr;
     const modo = $('inv-f-modo') ? $('inv-f-modo').value : '';
@@ -27781,14 +27797,14 @@ function _edMarcarFiltrosActivos(){
       if (!suma) {
         const d = S.conteos[destId];
         const nc = v => (v || '') === 'No corresponde' ? '' : (v || ''); // vacío y "No corresponde" son lo mismo
-        if (nc(d.venc) === nc(obj.venc) && (d.obs || '') === obj.obs) { aviso('No cambiaste nada: poné una cantidad o cambiá el vencimiento / las observaciones', 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
-        db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ venc: obj.venc, obs: obj.obs, editadoPor: quienAhora(), editado: Date.now() })
+        if (nc(d.venc) === nc(obj.venc) && (d.obs || '') === obj.obs && (d.series || []).join('|') === obj.series.join('|')) { aviso('No cambiaste nada: poné una cantidad o cambiá el vencimiento / las observaciones', 'warn'); $('inv-f-cant').focus(); S._guardando = 0; return; }
+        db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ venc: obj.venc, obs: obj.obs, series: obj.series, editadoPor: quienAhora(), editado: Date.now() })
           .then(() => aviso(`✓ Actualizado ${desc || obj.sku}${obj.venc ? ' · ' + obj.venc : ''}`)).catch(fallo);
         S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
         return;
       }
       const sumas = (S.conteos[destId].sumas || []).concat([{ cant: suma, quien: quienAhora(), ts: Date.now() }]);
-      db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, venc: obj.venc, obs: obj.obs, sumas, editadoPor: quienAhora(), editado: Date.now() })
+      db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, venc: obj.venc, obs: obj.obs, series: obj.series, sumas, editadoPor: quienAhora(), editado: Date.now() })
         .then(() => aviso(`✓ ${prev} ${suma < 0 ? '−' : '+'} ${Math.abs(suma)} = ${prev + suma} × ${desc || obj.sku}`)).catch(fallo);
       S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
       return;
@@ -27901,7 +27917,7 @@ function _edMarcarFiltrosActivos(){
         + cel('B' + r, st(8), desc) // texto fijo (ya no depende de la hoja SKU)
         + (c ? cel('C' + r, st(12), Number(c.cant) || 0) : cel('C' + r, 12))
         + cel('D' + r, st(13), c ? (c.venc || 'No corresponde') : '')
-        + cel('E' + r, st(16), c ? (c.obs || '') : '')
+        + cel('E' + r, st(16), c ? [c.obs || '', c.series && c.series.length ? 'N° serie: ' + c.series.join(', ') : ''].filter(Boolean).join(' · ') : '')
         + cel('F' + r, st(15), c ? quienHoraTxt(c) : '') + '</row>';
     }
     const ws = HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><dimension ref="A1:F${fin}"/>`
@@ -28348,6 +28364,7 @@ function _edMarcarFiltrosActivos(){
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
     mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); if (!TACTIL) i.focus(); _inv.totSuma(); },
     teclaQ,
+    serieCuenta(){ const n = leerSeries().length, e = $('inv-f-serie-n'); if (e) e.textContent = n ? n + ' número' + (n !== 1 ? 's' : '') + ' de serie' : ''; },
     voz(){
       if (VOZ.on) { vozApagar(); aviso('🎤 Micrófono apagado'); return; }
       if (!vozSoportada()) { alert('Este navegador no permite reconocimiento de voz. Probá con Chrome, Edge o Safari.'); return; }
@@ -28367,6 +28384,7 @@ function _edMarcarFiltrosActivos(){
       $('inv-f-venc').value = c.venc || 'No corresponde';
       document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === (c.venc || 'No corresponde')));
       $('inv-f-obs').value = c.obs || '';
+      if ($('inv-f-serie')) { $('inv-f-serie').value = (c.series || []).join('\n'); _inv.serieCuenta(); }
       document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.toggle('on', (c.obs || '').includes(b.dataset.v)));
       _inv.totSuma();
     },
@@ -28379,7 +28397,7 @@ function _edMarcarFiltrosActivos(){
       const lw = $('inv-lote-wrap'); if (lw) lw.style.display = m === 'aparte' ? 'none' : '';
       if (m !== 'aparte' && S._modoPrev === 'aparte') _inv.aplicarLote($('inv-f-dest').value);
       S._modoPrev = m;
-      if (m === 'aparte') { $('inv-f-venc').value = 'No corresponde'; document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === 'No corresponde')); $('inv-f-obs').value = ''; document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.remove('on')); }
+      if (m === 'aparte') { $('inv-f-venc').value = 'No corresponde'; document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === 'No corresponde')); $('inv-f-obs').value = ''; document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.remove('on')); if ($('inv-f-serie')) { $('inv-f-serie').value = ''; _inv.serieCuenta(); } }
       _inv.totSuma();
       const c = $('inv-f-cant'); if (c) c.focus();
     },
