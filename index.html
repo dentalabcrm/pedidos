@@ -27471,6 +27471,26 @@ function _edMarcarFiltrosActivos(){
     if (exacto) res = [exacto].concat(res.filter(it => it !== exacto));
     return res.slice(0, 120);
   }
+  // SKU a un solo cambio de distancia (un dígito distinto, uno de más o uno de menos)
+  function skusParecidos(q){
+    q = nz(q); const out = [];
+    const cerca = (a, b) => {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0, j = 0, dif = 0;
+      while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) { i++; j++; continue; }
+        if (++dif > 1) return false;
+        if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+      }
+      return dif + (a.length - i) + (b.length - j) <= 1;
+    };
+    for (const it of (typeof catalogo !== 'undefined' ? catalogo : [])) {
+      const sk = nz(it.s), base = sk.split('-')[0];
+      if (sk !== q && (cerca(q, sk) || cerca(q, base))) out.push(it);
+      if (out.length >= 24) break;
+    }
+    return out;
+  }
   function delSector(sku){ return conteosArr().filter(c => c.sku === sku && c.sector === S.sector); }
   function enOtros(sku){
     const m = {}; conteosArr().forEach(c => { if (c.sku === sku && c.sector !== S.sector) m[c.sector] = (m[c.sector] || 0) + (Number(c.cant) || 0); });
@@ -27544,7 +27564,12 @@ function _edMarcarFiltrosActivos(){
     const txt = String(S.q || '').trim();
     if (txt) {
       const res = buscar(txt);
-      box.innerHTML = res.length ? `<div class="inv-grid">${res.map(tarjeta).join('')}</div>` : `<div class="inv-aviso">No encontré "${esc(txt)}" en el catálogo. Si existe pero no aparece, cargalo con "＋ Producto que no está".</div>`;
+      if (res.length) { box.innerHTML = `<div class="inv-grid">${res.map(tarjeta).join('')}</div>`; return; }
+      // Código que no existe (muchas veces el dictado entendió mal un número): mostrar los SKU que
+      // difieren en un solo carácter ("35091" → 35011, 35081…)
+      const par = /\d/.test(txt) && txt.replace(/\s/g, '').length >= 3 ? skusParecidos(txt.replace(/\s/g, '')) : [];
+      box.innerHTML = `<div class="inv-aviso">No encontré "${esc(txt)}" en el catálogo.${par.length ? ' <b>¿Era alguno de estos?</b>' : ' Si existe pero no aparece, cargalo con "＋ Producto que no está".'}</div>`
+        + (par.length ? `<div class="inv-grid">${par.map(tarjeta).join('')}</div>` : '');
       return;
     }
     // Lo ya contado del sector, con un buscador propio arriba de la tabla. El campo se arma una sola
