@@ -28104,9 +28104,14 @@ function _edMarcarFiltrosActivos(){
       if (/^(sumar|agregar)$/.test(t) && $('inv-modo-sumar')) { _inv.modo('sumar'); return true; }
       if (/^(quitar|restar|sacar)$/.test(t) && $('inv-modo-quitar')) { _inv.modo('quitar'); return true; }
       if (/^otro lote( aparte)?$/.test(t) && $('inv-modo-aparte')) { _inv.modo('aparte'); return true; }
-      const venc = { 'no corresponde': 'No corresponde', '2028': 'Vencimiento 2028 en adelante', 'dos mil veintiocho': 'Vencimiento 2028 en adelante', 'julio a diciembre': 'Vencimiento Julio a Diciembre', 'abril a junio': 'Vencimiento Abril a Junio', 'antes de marzo': 'Vencimiento antes de Marzo' };
-      const vk = Object.keys(venc).find(k => t === k || t === 'vencimiento ' + k || t === 'vence ' + k);
-      if (vk) { const b = [...document.querySelectorAll('#inv-ficha .inv-venc button')].find(x => x.dataset.v === venc[vk]); if (b && !b.classList.contains('on')) b.click(); return true; }
+      // Vencimiento: alcanza con la palabra clave, con o sin "vencimiento"/"vence" adelante:
+      // "vencimiento 2028", "vencimiento julio", "vencimiento abril", "vencimiento antes", "no corresponde"
+      const tv = t.replace(/^(vencimiento|vence|vto)\s+/, '');
+      const esVencFrase = tv !== t || /^(no corresponde|2028|dos mil veintiocho|julio( a diciembre)?|abril( a junio)?|antes( de marzo)?)$/.test(tv);
+      const VENC_CLAVES = [[/^(2028|28|dos mil veintiocho|veintiocho)( en adelante)?$/, 'Vencimiento 2028 en adelante'], [/^(julio|diciembre|julio a diciembre)$/, 'Vencimiento Julio a Diciembre'],
+        [/^(abril|junio|abril a junio)$/, 'Vencimiento Abril a Junio'], [/^(antes|marzo|antes de marzo)$/, 'Vencimiento antes de Marzo'], [/^(no corresponde|no|ninguno|sin vencimiento)$/, 'No corresponde']];
+      const vv = esVencFrase && (VENC_CLAVES.find(([re]) => re.test(tv)) || [])[1];
+      if (vv) { const b = [...document.querySelectorAll('#inv-ficha .inv-venc button')].find(x => x.dataset.v === vv); if (b && !b.classList.contains('on')) b.click(); return true; }
       const obs = { vencido: 'Vencido', roto: 'Roto', discontinuado: 'Discontinuado', 'sin etiqueta': 'Sin etiqueta', muestra: 'Muestra' };
       if (obs[t]) { const b = [...document.querySelectorAll('#inv-ficha .inv-obs button')].find(x => x.dataset.v === obs[t]); if (b) b.click(); return true; }
       const m = t.match(/^(?:cantidad |son |hay )?(.+?)(?: unidades?)?$/), n = m ? vozNum(m[1]) : null;
@@ -28116,6 +28121,15 @@ function _edMarcarFiltrosActivos(){
     if (/^(borrar|borra|limpiar|limpia)$/.test(t)) { const q = $('inv-q'); if (q) q.value = ''; S.q = ''; pintarResultados(); return true; }
     if (/^(siguiente|abajo|proximo)$/.test(t)) { vozMarcar(1); return true; }
     if (/^(anterior|arriba)$/.test(t)) { vozMarcar(-1); return true; }
+    // "abrir 21090" / "abrir fosforico verde densell": busca eso y abre la ficha del primero que aparece
+    const ma = String(texto || '').trim().match(/^(?:abr[ií]|abrir|abrime|eleg[ií]|elegir)\s+(.+)$/i);
+    if (ma) {
+      const q = $('inv-q'); const v = vozCodigo(ma[1]);
+      if (q) { q.value = v; _inv.q(v, true); }
+      const c = document.querySelector('#inv-res .inv-card');
+      if (c) c.click(); else aviso(`No encontré "${v}"`, 'warn');
+      return true;
+    }
     if (/^(abrir|elegir|ese|este)$/.test(t)) { const c = vozCardActual(); if (c) c.click(); else aviso('No hay ningún producto para abrir', 'warn'); return true; }
     const mc = t.match(/^(?:cantidad|son|hay) (.+?)(?: unidades?)?$/) || t.match(/^(.+?) unidades?$/);
     if (mc) {
