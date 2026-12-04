@@ -14171,12 +14171,14 @@ function _mailDepCompletar(d, opts) {
   }
   // 3) Responsable (tipos Web/Jorge/Gregorio/Mostrador) y cobro: se guardan en el modal y se re-aplican
   //    si el modal los pisa al completar N° o cliente (los listeners se ponen una sola vez)
-  bd._mdDatos = { vendedor: d.vendedor, cobro: _mailDepCobro(d.pago, d.cond, d.obs) };
+  // Pedidos de Jorge Campagnoli: el cobro NO se registra (Sin especificar) y quien toma el pedido es Juan Martin Gaffuri
+  const _esJorge = d.vendedor === 'Jorge Campagnoli';
+  bd._mdDatos = { vendedor: _esJorge ? 'Juan Martin Gaffuri' : d.vendedor, cobro: _esJorge ? '' : _mailDepCobro(d.pago, d.cond, d.obs), cobroFijo: _esJorge };
   const cSel = $('#env-cobro'), rSel = $('#env-web-responsable'), cliIn = $('#env-cliente'), nroIn = $('#env-nro');
   const aplicar = () => {
     const md = bd._mdDatos || {}, wrap = $('#env-web-responsable-wrap');
     if (wrap && wrap.style.display !== 'none' && bd.dataset.respManual !== '1' && tiene(rSel, md.vendedor) && rSel.value !== md.vendedor) { rSel.value = md.vendedor; fire(rSel, 'change'); }
-    if (md.cobro && bd.dataset.cobroManual !== '1' && tiene(cSel, md.cobro) && cSel.value !== md.cobro) { cSel.value = md.cobro; fire(cSel, 'change'); }
+    if ((md.cobro || md.cobroFijo) && bd.dataset.cobroManual !== '1' && cSel && Array.from(cSel.options).some(o => o.value === md.cobro) && cSel.value !== md.cobro) { cSel.value = md.cobro; fire(cSel, 'change'); }
   };
   if (!bd.dataset.mdListen) {
     bd.dataset.mdListen = '1';
@@ -14855,7 +14857,12 @@ function abrirModalNuevoPedido() {
   envTipoHidden?.addEventListener('change', _onTipoChange);
 
   // El select de responsable web actualiza el preview del subject
-  bd.querySelector('#env-web-responsable')?.addEventListener('change', refreshSubject);
+  bd.querySelector('#env-web-responsable')?.addEventListener('change', () => {
+    refreshSubject();
+    // El "Pedido tomado y enviado por" del mensaje sigue a quien tomó el pedido
+    const bdy = bd.querySelector('#env-body-draft'), r = bd.querySelector('#env-web-responsable');
+    if (bdy && r && r.value && /Pedido tomado y enviado por: .*/.test(bdy.value)) bdy.value = bdy.value.replace(/Pedido tomado y enviado por: .*/, 'Pedido tomado y enviado por: ' + r.value);
+  });
   bd.querySelector('#env-cobro')?.addEventListener('change', refreshSubject);
 
   refreshSubject();
