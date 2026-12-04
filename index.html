@@ -28130,6 +28130,21 @@ function _edMarcarFiltrosActivos(){
   // Los números que van seguidos se juntan en uno solo (el dictado los separa con espacios).
   function vozCodigo(txt){
     let t = String(txt || '').replace(/[.,;:¡!¿?]+/g, ' ').replace(/\s+/g, ' ').trim();
+    // El dictado escribe algunos números con letras ("32 siete 91"): si en la frase hay números,
+    // las palabras-número se pasan a cifras ("siete" → 7, "noventa y uno" → 91, "cero" → 0).
+    const toks = t.split(' ');
+    const esNumW = w => nz(w) in NUM;
+    if (toks.some(w => /\d/.test(w)) || (toks.length > 1 && toks.every(w => esNumW(w) || nz(w) === 'y'))) {
+      const out = [];
+      for (let i = 0; i < toks.length; i++) {
+        const w = nz(toks[i]);
+        if (!(w in NUM)) { out.push(toks[i]); continue; }
+        let v = NUM[w];
+        if (v >= 20 && v % 10 === 0 && v < 100 && nz(toks[i + 1] || '') === 'y' && (nz(toks[i + 2] || '') in NUM) && NUM[nz(toks[i + 2])] < 10) { v += NUM[nz(toks[i + 2])]; i += 2; }
+        out.push(String(v));
+      }
+      t = out.join(' ');
+    }
     t = t.replace(/\d+(?:\s+\d+)+/g, m => m.replace(/\s+/g, ''));                 // 32 7 91 → 32791
     t = t.replace(/(\d)\s*(?:gui[oó]n|menos|-)\s*([a-z0-9]+)/gi, (m, a, b) => a + '-' + b.toUpperCase()); // 32791 guion f → 32791-F
     return t;
