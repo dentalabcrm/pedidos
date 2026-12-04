@@ -14444,7 +14444,14 @@ function abrirModalNuevoPedido() {
         const f = new File([blob], `${esPresu ? 'Presupuesto' : 'Pedido'}_${nro}.pdf`, { type: 'application/pdf' });
         f._autoPedido = nro;
         if (window._handleEnvDrop) window._handleEnvDrop({ dataTransfer: { files: [f] } });
-        estado('<span style="color:#34d399">✓ ' + (nombre || 'Pedido ' + nro) + (p.DESC_ESTADO ? ' · ' + p.DESC_ESTADO : '') + ' · PDF del presupuesto adjuntado</span> · <a href="https://me.yiqi.com.ar/view/PEDIDO?schemaId=328#/' + id + '" target="_blank" style="color:var(--blue)">ver en Yiqi ↗</a>');
+        // También se descarga a la compu (una sola vez por pedido)
+        try {
+          const dl = document.createElement('a');
+          dl.href = URL.createObjectURL(f); dl.download = f.name;
+          document.body.appendChild(dl); dl.click();
+          setTimeout(() => { URL.revokeObjectURL(dl.href); dl.remove(); }, 4000);
+        } catch (e) { console.warn('[mail] no se pudo descargar el PDF', e); }
+        estado('<span style="color:#34d399">✓ ' + (nombre || 'Pedido ' + nro) + (p.DESC_ESTADO ? ' · ' + p.DESC_ESTADO : '') + ' · PDF del presupuesto adjuntado y descargado</span> · <a href="https://me.yiqi.com.ar/view/PEDIDO?schemaId=328#/' + id + '" target="_blank" style="color:var(--blue)">ver en Yiqi ↗</a>');
       } catch (e) {
         if (my === _envSeq) estado('<span style="color:#f87171">No se pudo traer el pedido/PDF de Yiqi: ' + String(e.message || e).replace(/</g, '&lt;') + '</span>');
       }
