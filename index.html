@@ -28237,6 +28237,19 @@ function _edMarcarFiltrosActivos(){
         return true;
       }
       if (/^(cancelar|cerrar|salir)$/.test(t)) { cerrarFicha(); return true; }
+      // "agregar 4" / "sumar 4" · "quitar 4" / "restar 4" / "sacar 4" · "otro lote 4": elige la opción y pone la cantidad
+      const mq = t.match(/^(agregar|agrega|sumar|suma|sumale|agregale|quitar|quita|quitale|restar|resta|restale|sacar|saca|sacale|otro lote(?: aparte)?)\s+(.+)$/);
+      if (mq) {
+        const nq = cantDeFrase(mq[2]);
+        if (nq != null) {
+          const w = mq[1], modo = /^(quit|rest|sac)/.test(w) ? 'quitar' : /^otro lote/.test(w) ? 'aparte' : 'sumar';
+          if ($('inv-modo-' + modo)) _inv.modo(modo);
+          else if (modo === 'quitar') { aviso('Ese producto todavía no está contado en este sector: no hay nada para quitar', 'warn'); return true; }
+          $('inv-f-cant').value = nq; _inv.totSuma();
+          vozEstado(`🎤 ${modo === 'quitar' ? 'Quitar' : modo === 'aparte' ? 'Otro lote' : 'Sumar'}: <b>${nq}</b> — decí "guardar"`);
+          return true;
+        }
+      }
       if (/^(sumar|agregar)$/.test(t) && $('inv-modo-sumar')) { _inv.modo('sumar'); return true; }
       if (/^(quitar|restar|sacar)$/.test(t) && $('inv-modo-quitar')) { _inv.modo('quitar'); return true; }
       if (/^otro lote( aparte)?$/.test(t) && $('inv-modo-aparte')) { _inv.modo('aparte'); return true; }
