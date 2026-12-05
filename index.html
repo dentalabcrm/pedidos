@@ -28166,7 +28166,7 @@ function _edMarcarFiltrosActivos(){
   const NUM = Object.fromEntries(Object.entries(NW).map(([k, v]) => [k, v[1]])); // compatibilidad
   const esPalabraNum = w => (nz(w) in NW);
   // Devuelve los tokens con cada número en palabras convertido a cifras
-  function palabrasACifras(toks){
+  function palabrasACifras(toks, dejar){
     const out = []; let st = null; // { mil, cur, last }
     const cerrar = () => { if (st) { out.push(String(st.mil + st.cur)); st = null; } };
     for (let i = 0; i < toks.length; i++) {
@@ -28174,7 +28174,7 @@ function _edMarcarFiltrosActivos(){
       if (w === 'y' && st && st.last === 'd' && i + 1 < toks.length && NW[nz(toks[i + 1])] && NW[nz(toks[i + 1])][0] === 'u') { st.last = 'dy'; continue; }
       if (/^\d{1,3}$/.test(w) && st && st.last === 'm') { st.cur += parseInt(w, 10); st.last = 'n'; continue; } // "mil 2" → 1002
       const e = NW[w];
-      if (!e) { cerrar(); out.push(toks[i]); continue; }
+      if (!e || (dejar && dejar.includes(w) && !st)) { cerrar(); out.push(toks[i]); continue; }
       const [k, v] = e;
       const puede = st && (
         (k === 'u' && ['dy', 'c', 'm'].includes(st.last)) ||
@@ -28325,13 +28325,17 @@ function _edMarcarFiltrosActivos(){
   // Códigos dichos de a partes: "32 7 91" → "32791" · "32791 guion F" → "32791-F" · "251 guion neg" → "251-NEG".
   // Los números que van seguidos se juntan en uno solo (el dictado los separa con espacios).
   function vozCodigo(txt){
-    let t = String(txt || '').replace(/[.,;:¡!¿?]+/g, ' ').replace(/\s+/g, ' ').trim();
-    // El dictado escribe algunos números con letras ("32 siete 91"): si en la frase hay números,
-    // las palabras-número se pasan a cifras ("siete" → 7, "noventa y uno" → 91, "cero" → 0).
+    // El guion se separa ("68626-CUATRO" → "68626 - CUATRO") para poder pasar a cifras lo que va pegado
+    let t = String(txt || '').replace(/[.,;:¡!¿?]+/g, ' ').replace(/\s*-\s*/g, ' - ').replace(/\s+/g, ' ').trim();
+    // Todos los números dichos con letras pasan a cifras ("32 siete 91" → 32 7 91, "noventa y uno" → 91,
+    // "cero" → 0). Solo "un / una / uno" sueltos se dejan como palabra cuando la frase no tiene ningún número
+    // ("una caja"), porque ahí casi siempre son artículos.
     const toks = t.split(' ');
-    if (toks.some(w => /\d/.test(w)) || (toks.length > 1 && toks.every(w => esPalabraNum(w) || nz(w) === 'y'))) t = palabrasACifras(toks).join(' ');
+    const conCifras = toks.some(w => /\d/.test(w)) || (toks.length > 1 && toks.every(w => esPalabraNum(w) || nz(w) === 'y' || w === '-'));
+    if (toks.some(w => esPalabraNum(w))) t = palabrasACifras(toks, conCifras ? null : ['un', 'una', 'uno']).join(' ');
     t = t.replace(/\d+(?:\s+\d+)+/g, m => m.replace(/\s+/g, ''));                 // 32 7 91 → 32791
     t = t.replace(/(\d)\s*(?:gui[oó]n|menos|-)\s*([a-z0-9]+)/gi, (m, a, b) => a + '-' + b.toUpperCase()); // 32791 guion f → 32791-F
+    t = t.replace(/-([A-Z]{1,3})\s+(\d{1,3})\b/g, '-$1$2');                       // 5946-F 1 → 5946-F1
     return t;
   }
   function vozIniciar(){
