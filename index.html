@@ -28217,6 +28217,46 @@ function _edMarcarFiltrosActivos(){
   function vozBoton(){ const b = $('inv-voz-btn'); if (b) { b.classList.toggle('ok', VOZ.on); b.textContent = VOZ.on ? '🎤 Escuchando' : '🎤'; b.title = VOZ.on ? 'Tocá para apagar el micrófono (o decí "parar")' : 'Contar por voz (manos libres)'; } }
   function vozCardActual(){ const cs = [...document.querySelectorAll('#inv-res .inv-card')]; return cs[S.sel >= 0 ? S.sel : 0] || null; }
   function vozMarcar(d){ const cs = [...document.querySelectorAll('#inv-res .inv-card')]; if (!cs.length) return; S.sel = Math.max(0, Math.min(cs.length - 1, (S.sel < 0 ? 0 : S.sel) + d)); /* sin marca, el actual es el primero */ cs.forEach((c, i) => c.classList.toggle('kb', i === S.sel)); cs[S.sel].scrollIntoView({ block: 'nearest' }); }
+  // ── Frases encadenadas ── todo en una sola frase, en el orden que se diga:
+  //   "1537 abrir" · "1537 agregar 4" · "1537 agregar 4 vencimiento 2028 guardar" · "abrir 1537 quitar 2 vencido guardar"
+  //   "1537 otro lote 3 vencimiento julio roto guardar" · "1537 cancelar"
+  // Lo que va antes de la primera palabra clave es el código/producto: se busca y se abre su ficha.
+  const VOZ_CLAVES = /\b(abrir|abri|abrime|agregar|agrega|agregale|sumar|suma|sumale|quitar|quita|quitale|restar|resta|restale|sacar|saca|sacale|otro lote(?: aparte)?|vencimiento|vence|vencido|roto|discontinuado|sin etiqueta|muestra|numero de serie|serie|cantidad|guardar|listo|cancelar)\b/g;
+  function vozCompuesto(texto){
+    const t = vozNorm(texto);
+    const marcas = [...t.matchAll(VOZ_CLAVES)];
+    if (!marcas.length) return false;
+    const antes = t.slice(0, marcas[0].index).trim();
+    // Frases simples (una sola palabra clave y nada antes) las sigue manejando vozComando
+    if (!antes && marcas.length === 1) return false;
+    const segs = [];
+    if (antes) segs.push({ k: 'codigo', resto: antes });
+    marcas.forEach((m, i) => { const fin = i + 1 < marcas.length ? marcas[i + 1].index : t.length; segs.push({ k: m[1], resto: t.slice(m.index + m[0].length, fin).trim() }); });
+    // "vencimiento julio a diciembre": "a diciembre" no es clave, queda en el resto → bien.
+    for (const sg of segs) {
+      const k = sg.k;
+      if (k === 'codigo' || /^abr/.test(k)) {
+        const cod = k === 'codigo' ? sg.resto : sg.resto;
+        if (!cod) continue; // "abrir" solo después de un código ya abierto
+        if (document.getElementById('inv-ficha-bd')) cerrarFicha();
+        const q = $('inv-q'); const v = vozCodigo(cod);
+        if (q) { q.value = v; _inv.q(v, true); }
+        const c = document.querySelector('#inv-res .inv-card');
+        if (!c) { aviso(`No encontré "${v}"`, 'warn'); return true; }
+        c.click();
+        continue;
+      }
+      if (!document.getElementById('inv-ficha-bd')) { // sin ficha abierta: abre la del marcado / primero
+        const c = vozCardActual(); if (!c) { aviso('Primero decí el producto', 'warn'); return true; }
+        c.click();
+      }
+      if (k === 'guardar' || k === 'listo') { guardar(); return true; }
+      if (k === 'cancelar') { cerrarFicha(); return true; }
+      const frase = (k + ' ' + sg.resto).trim();
+      vozComando(frase);
+    }
+    return true;
+  }
   function vozComando(texto){
     const t = vozNorm(texto);
     const ficha = !!document.getElementById('inv-ficha-bd') && !!$('inv-f-cant');
@@ -28356,6 +28396,7 @@ function _edMarcarFiltrosActivos(){
           continue;
         }
         vozEstado(`🎤 Escuché: <b>${esc(txt)}</b>`);
+        if (vozCompuesto(txt)) continue;
         if (vozComando(txt)) continue;
         const q = $('inv-q'); if (q) { q.value = vozCodigo(txt); _inv.q(q.value, true); }
       }
