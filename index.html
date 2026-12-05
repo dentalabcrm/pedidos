@@ -28259,7 +28259,39 @@ function _edMarcarFiltrosActivos(){
       const esVencFrase = tv !== t || /^(no corresponde|2028|dos mil veintiocho|julio( a diciembre)?|abril( a junio)?|antes( de marzo)?)$/.test(tv);
       const VENC_CLAVES = [[/^(2028|28|dos mil veintiocho|veintiocho)( en adelante)?$/, 'Vencimiento 2028 en adelante'], [/^(julio|diciembre|julio a diciembre)$/, 'Vencimiento Julio a Diciembre'],
         [/^(abril|junio|abril a junio)$/, 'Vencimiento Abril a Junio'], [/^(antes|marzo|antes de marzo)$/, 'Vencimiento antes de Marzo'], [/^(no corresponde|no|ninguno|sin vencimiento)$/, 'No corresponde']];
-      const vv = esVencFrase && (VENC_CLAVES.find(([re]) => re.test(tv)) || [])[1];
+      let vv = esVencFrase && (VENC_CLAVES.find(([re]) => re.test(tv)) || [])[1];
+      // Fechas: "vencimiento 2028" / "20 28" / "veinte veintiocho" / "marzo 2027" / "08 2027" …
+      //   2028 o más → "2028 en adelante" · 2027 → según el mes (ene–mar: antes de Marzo; abr–jun: Abril a Junio;
+      //   jul–dic: Julio a Diciembre) · 2026 o antes → ya está vencido: marca la observación "Vencido".
+      if (!vv && tv !== t) {
+        const MES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+        let resto = tv, mes = null;
+        const mm = resto.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/);
+        if (mm) { mes = MES[mm[1]]; resto = resto.replace(mm[0], ' ').replace(/\b(de|del)\b/g, ' '); }
+        const nums = (vozCodigo(resto).match(/\d+/g) || []);
+        let anio = null;
+        if (nums.length) {
+          const ult = nums[nums.length - 1];
+          if (ult.length >= 4) { anio = +ult.slice(-4); if (!mes && ult.length >= 5 && +ult.slice(0, ult.length - 4) >= 1 && +ult.slice(0, ult.length - 4) <= 12) mes = +ult.slice(0, ult.length - 4); } // "082027" → agosto 2027
+          else if (ult.length === 2 && +ult >= 24 && +ult <= 40) anio = 2000 + +ult;           // "28" → 2028
+          if (!mes && nums.length >= 2 && +nums[0] >= 1 && +nums[0] <= 12) mes = +nums[0];      // "8 2027"
+        }
+        if (anio) {
+          if (anio >= 2028) vv = 'Vencimiento 2028 en adelante';
+          else if (anio === 2027) {
+            if (!mes) { vozEstado('🎤 ¿Qué mes de 2027? Decí por ejemplo "vencimiento agosto 2027"'); return true; }
+            vv = mes <= 3 ? 'Vencimiento antes de Marzo' : mes <= 6 ? 'Vencimiento Abril a Junio' : 'Vencimiento Julio a Diciembre';
+          } else {
+            const b = [...document.querySelectorAll('#inv-ficha .inv-obs button')].find(x => x.dataset.v === 'Vencido');
+            if (b && !b.classList.contains('on')) b.click();
+            vozEstado(`🎤 ${anio} ya pasó: marqué la observación <b>Vencido</b>`);
+            return true;
+          }
+          vozEstado(`🎤 ${mes ? Object.keys(MES).find(k => MES[k] === mes) + ' ' : ''}${anio} → <b>${vv}</b>`);
+        } else if (mes) {
+          vv = mes <= 3 ? 'Vencimiento antes de Marzo' : mes <= 6 ? 'Vencimiento Abril a Junio' : 'Vencimiento Julio a Diciembre';
+        }
+      }
       if (vv) { const b = [...document.querySelectorAll('#inv-ficha .inv-venc button')].find(x => x.dataset.v === vv); if (b && !b.classList.contains('on')) b.click(); return true; }
       const obs = { vencido: 'Vencido', roto: 'Roto', discontinuado: 'Discontinuado', 'sin etiqueta': 'Sin etiqueta', muestra: 'Muestra' };
       if (obs[t]) { const b = [...document.querySelectorAll('#inv-ficha .inv-obs button')].find(x => x.dataset.v === obs[t]); if (b) b.click(); return true; }
