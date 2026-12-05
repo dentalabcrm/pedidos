@@ -27905,6 +27905,11 @@ function _edMarcarFiltrosActivos(){
   function hojaSector(sec, R, tDatos, tReg){
     const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ') || quienAhora();
     const fin = Math.max(R.length + 6 + 100, 300); // filas libres con la fórmula, como en el original
+    // Ancho de Observaciones y Quién · hora según lo más largo que haya (se va adaptando)
+    const obsTxt = c => [c.obs || '', c.series && c.series.length ? 'N° serie: ' + c.series.join(', ') : ''].filter(Boolean).join(' · ');
+    const ancho = (textos, min, max) => Math.min(max, Math.max(min, ...textos.map(t => Math.ceil(String(t || '').length * 1.12) + 3)));
+    const anchoObs = ancho(R.map(obsTxt), 18, 120);
+    const anchoQuien = ancho(R.map(quienHoraTxt), 22, 120);
     let x = '';
     x += `<row r="1" ht="22.5" customHeight="1">${cel('A1', 1, 'Datos')}${cel('B1', 2, 'Nombres')}${cel('C1', 3)}${cel('D1', 3)}${cel('E1', 3)}</row>`;
     x += `<row r="2" ht="22.5" customHeight="1">${cel('A2', 1, 'Sector')}${cel('B2', 4, sec)}${cel('C2', 3)}${cel('D2', 3)}${cel('E2', 3)}</row>`;
@@ -27920,15 +27925,16 @@ function _edMarcarFiltrosActivos(){
         + cel('B' + r, st(8), desc) // texto fijo (ya no depende de la hoja SKU)
         + (c ? cel('C' + r, st(12), Number(c.cant) || 0) : cel('C' + r, 12))
         + cel('D' + r, st(13), c ? (c.venc || 'No corresponde') : '')
-        + cel('E' + r, st(16), c ? [c.obs || '', c.series && c.series.length ? 'N° serie: ' + c.series.join(', ') : ''].filter(Boolean).join(' · ') : '')
+        + cel('E' + r, st(16), c ? obsTxt(c) : '')
         + cel('F' + r, st(15), c ? quienHoraTxt(c) : '') + '</row>';
     }
-    const ws = HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><dimension ref="A1:F${fin}"/>`
+    const ws = HEAD + `<worksheet ${NS}><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:F${fin}"/>`
       + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/><selection activeCell="A7" sqref="A7" pane="bottomLeft"/></sheetView></sheetViews>`
       + `<sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/>`
-      + `<cols><col customWidth="1" min="1" max="1" width="17.63"/><col customWidth="1" min="2" max="2" width="52"/><col customWidth="1" min="3" max="3" width="15.13"/><col customWidth="1" min="4" max="4" width="25.13"/><col customWidth="1" min="5" max="5" width="20.13"/><col customWidth="1" min="6" max="6" width="40"/></cols>`
+      + `<cols><col customWidth="1" min="1" max="1" width="17.63"/><col customWidth="1" min="2" max="2" width="52"/><col customWidth="1" min="3" max="3" width="15.13"/><col customWidth="1" min="4" max="4" width="25.13"/><col customWidth="1" min="5" max="5" width="${anchoObs}"/><col customWidth="1" min="6" max="6" width="${anchoQuien}"/></cols>`
       + `<sheetData>${x}</sheetData>`
       + `<dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="D7:D${fin}"><formula1>&quot;${VENC_LISTA}&quot;</formula1></dataValidation></dataValidations>`
+      + `<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>`
       + `<tableParts count="2"><tablePart r:id="rId1"/><tablePart r:id="rId2"/></tableParts></worksheet>`;
     const t1 = HEAD + `<table ${NS.split(' ')[0]} id="${tDatos}" name="Datos${tDatos > 1 ? '_' + tDatos : ''}" displayName="Datos${tDatos > 1 ? '_' + tDatos : ''}" ref="A1:B3"><tableColumns count="2"><tableColumn id="1" name="Datos"/><tableColumn id="2" name="Nombres"/></tableColumns><tableStyleInfo name="Registro de productos-style" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
     const t2 = HEAD + `<table ${NS.split(' ')[0]} id="${tReg}" name="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" displayName="Registro_de_sector${tReg > 2 ? '_' + tReg : ''}" ref="A6:F${fin}"><tableColumns count="6"><tableColumn id="1" name="SKU de artículo"/><tableColumn id="2" name="Descripción"/><tableColumn id="3" name="Stock"/><tableColumn id="4" name="Vencimiento"/><tableColumn id="5" name="Observaciones"/><tableColumn id="6" name="Quién · hora"/></tableColumns><tableStyleInfo name="Registro de productos-style 2" showFirstColumn="1" showLastColumn="1" showRowStripes="1" showColumnStripes="0"/></table>`;
