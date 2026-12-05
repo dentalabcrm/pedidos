@@ -27885,7 +27885,7 @@ function _edMarcarFiltrosActivos(){
   // Renglones con problema (Vencido / Roto / Discontinuado en observaciones) van en rojo: fondo rojo
   // claro y letra roja oscura. Se agregan esos estilos a los de la planilla original.
   const esProblema = c => /vencid|\brot[oa]s?\b|discontinu/i.test(String(c.obs || '') + ' ' + String(c.venc || ''));
-  const ROJO = {};
+  const ROJO = {}; let ST_STOCK_ENC = 5;
   const XL_STYLES_FINAL = (() => {
     let st = XL_STYLES;
     const nFont = +st.match(/<fonts count="(\d+)"/)[1], nFill = +st.match(/<fills count="(\d+)"/)[1], nXf = +st.match(/<cellXfs count="(\d+)"/)[1];
@@ -27893,11 +27893,16 @@ function _edMarcarFiltrosActivos(){
     st = st.replace(/<fills count="\d+"([^>]*)>([\s\S]*?)<\/fills>/, (m, a, b) => `<fills count="${nFill + 1}"${a}>${b}<fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor rgb="FFFFC7CE"/></patternFill></fill></fills>`);
     const bloque = st.match(/<cellXfs count="\d+"[^>]*>([\s\S]*?)<\/cellXfs>/)[1];
     const xfs = bloque.match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g);
+    // Stock centrado (antes quedaba a la derecha, pegado al Vencimiento)
+    const centrar = xf => xf.replace(/ horizontal="[^"]*"/, '').replace('<alignment ', '<alignment horizontal="center" ');
+    xfs[12] = centrar(xfs[12]);
+    st = st.replace(/(<cellXfs count="\d+"[^>]*>)[\s\S]*?(<\/cellXfs>)/, (m, a, b) => a + xfs.join('') + b);
     const nuevos = [];
     [11, 8, 12, 13, 16, 15].forEach((k, i) => {
       ROJO[k] = nXf + i;
       nuevos.push(xfs[k].replace(/fillId="\d+"/, `fillId="${nFill}"`).replace(/fontId="\d+"/, `fontId="${nFont}"`).replace('<xf ', '<xf applyFill="1" '));
     });
+    ST_STOCK_ENC = nXf + nuevos.length; nuevos.push(centrar(xfs[5])); // encabezado "Stock" centrado
     st = st.replace(/<cellXfs count="\d+"([^>]*)>([\s\S]*?)<\/cellXfs>/, (m, a, b) => `<cellXfs count="${nXf + nuevos.length}"${a}>${b}${nuevos.join('')}</cellXfs>`);
     return st;
   })();
@@ -27915,7 +27920,7 @@ function _edMarcarFiltrosActivos(){
     x += `<row r="2" ht="22.5" customHeight="1">${cel('A2', 1, 'Sector')}${cel('B2', 4, sec)}${cel('C2', 3)}${cel('D2', 3)}${cel('E2', 3)}</row>`;
     x += `<row r="3" ht="22.5" customHeight="1">${cel('A3', 4, 'Encargado')}${cel('B3', 4, quien)}${cel('C3', 3)}${cel('D3', 3)}${cel('E3', 3)}</row>`;
     x += `<row r="4">${['A', 'B', 'C', 'D', 'E'].map(c => cel(c + '4', 3)).join('')}</row><row r="5">${['A', 'B', 'C', 'D', 'E'].map(c => cel(c + '5', 3)).join('')}</row>`;
-    x += `<row r="6" ht="22.5" customHeight="1">${cel('A6', 5, 'SKU de artículo')}${cel('B6', 5, 'Descripción')}${cel('C6', 5, 'Stock')}${cel('D6', 5, 'Vencimiento')}${cel('E6', 5, 'Observaciones')}${cel('F6', 6, 'Quién · hora')}</row>`;
+    x += `<row r="6" ht="22.5" customHeight="1">${cel('A6', 5, 'SKU de artículo')}${cel('B6', 5, 'Descripción')}${cel('C6', ST_STOCK_ENC, 'Stock')}${cel('D6', 5, 'Vencimiento')}${cel('E6', 5, 'Observaciones')}${cel('F6', 6, 'Quién · hora')}</row>`;
     for (let r = 7; r <= fin; r++) {
       const c = R[r - 7];
       const desc = c ? (c.desc || (catalogoBySku.get(c.sku) || {}).n || '') : '';
