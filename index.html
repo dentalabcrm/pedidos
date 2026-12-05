@@ -14289,6 +14289,7 @@ function abrirModalNuevoPedido() {
             <option value="Local">Local</option>
             <option value="Showroom">Showroom</option>
             <option value="Gregorio Samandjian">Gregorio Samandjian</option>
+            <option value="Aris Samandjian">Aris Samandjian</option>
           </select>
         </div>
         <!-- ── Quién tomó el pedido (solo visible en pedidos Web) ── -->
@@ -14304,6 +14305,7 @@ function abrirModalNuevoPedido() {
             <option value="Local">Local</option>
             <option value="Showroom">Showroom</option>
             <option value="Gregorio Samandjian">Gregorio Samandjian</option>
+            <option value="Aris Samandjian">Aris Samandjian</option>
           </select>
         </div>
         <div style="display:grid;grid-template-columns:1fr 120px 1fr;gap:12px;margin-bottom:14px;">
@@ -14805,8 +14807,8 @@ function abrirModalNuevoPedido() {
     const TIPO_HISTORIAL_MAP = {
     'jorge-retira': 'Jorge Campagnoli',
     'jorge-enviar': 'Jorge Campagnoli',
-    'aris-retira': 'Local',
-    'aris-enviar': 'Local',
+    'aris-retira': 'Aris Samandjian',
+    'aris-enviar': 'Aris Samandjian',
     'mary-retira': 'Carlos Cirigliano',
     'mary-enviar': 'Carlos Cirigliano',
     'showroom-retira': 'Showroom',
@@ -15902,6 +15904,7 @@ function openGCalModal(pedido) {
           <option value="Showroom">Showroom</option>
           <option value="Web">Web</option>
           <option value="Gregorio Samandjian">Gregorio Samandjian</option>
+          <option value="Aris Samandjian">Aris Samandjian</option>
         </select>
       </div>
       <div style="margin-top:12px;">
@@ -23706,7 +23709,7 @@ async function edEjecutarImportGCal(silencioso = false, _desdeOverride = null, _
             [/^(Juan\s*Martin|Juan\s*M\.?|Juan)$/i, 'Juan Martin Gaffuri'],
             [/^(Fede|Federico)$/i,                   'Federico Silva'],
             [/^(Grego|Gregorio)$/i,                  'Gregorio Samandjian'],
-            [/^(Aris|Aris\s*Samandjian)$/i,         'Local'],
+            [/^(Aris|Aris\s*Samandjian)$/i,         'Aris Samandjian'],
             [/^(Edu|Eduardo)$/i,                     'Eduardo Balassanian'],
             [/^(Mary|Mary\s*Cirigliano)$/i,          'Carlos Cirigliano'],
             [/^(Jorge)$/i,                           'Jorge Campagnoli'],
@@ -23716,7 +23719,7 @@ async function edEjecutarImportGCal(silencioso = false, _desdeOverride = null, _
             [/\bJuan\s*Martin\b|\bJuan\s*M\b|\bJuan\b/i,   'Juan Martin Gaffuri'],
             [/\bFederico\b|\bFede\b/i,                       'Federico Silva'],
             [/\bGregorio\b|\bGrego\b/i,                      'Gregorio Samandjian'],
-            [/\bAris\s*Samandjian\b|\bAris\b/i,             'Local'],
+            [/\bAris\s*Samandjian\b|\bAris\b/i,             'Aris Samandjian'],
             [/\bEduardo\b|\bEdu\b/i,                         'Eduardo Balassanian'],
             [/\bMary\s*Cirigliano\b|\bMary\b/i,             'Carlos Cirigliano'],
             // ⚠ "Jorge" se eliminó de la búsqueda por texto libre porque matcheaba
@@ -24058,7 +24061,7 @@ async function edEjecutarImportGCal(silencioso = false, _desdeOverride = null, _
           [/^(Juan\s*Martin|Juan\s*M\.?|Juan)$/i,          'Juan Martin Gaffuri'],
           [/^(Fede|Federico)$/i,                            'Federico Silva'],
           [/^(Grego|Gregorio)$/i,                           'Gregorio Samandjian'],
-          [/^(Aris|Aris\s*Samandjian)$/i,                  'Local'],
+          [/^(Aris|Aris\s*Samandjian)$/i,                  'Aris Samandjian'],
           [/^(Edu|Eduardo)$/i,                              'Eduardo Balassanian'],
           [/^(Mary|Mary\s*Cirigliano)$/i,                   'Carlos Cirigliano'],
           [/^(Jorge)$/i,                                    'Jorge Campagnoli'],
@@ -24073,7 +24076,7 @@ async function edEjecutarImportGCal(silencioso = false, _desdeOverride = null, _
           [/^(Juan\s*Martin|Juan\s*M\.?|Juan)$/i, 'Juan Martin Gaffuri'],
           [/^(Fede|Federico)$/i, 'Federico Silva'],
           [/^(Grego|Gregorio)$/i, 'Gregorio Samandjian'],
-          [/^(Aris|Aris\s*Samandjian)$/i, 'Local'],
+          [/^(Aris|Aris\s*Samandjian)$/i, 'Aris Samandjian'],
           [/^(Edu|Eduardo)$/i, 'Eduardo Balassanian'],
           [/^(Mary|Mary\s*Cirigliano)$/i, 'Carlos Cirigliano'],
           [/^(Jorge)$/i, 'Jorge Campagnoli'],
