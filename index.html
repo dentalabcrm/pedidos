@@ -27356,6 +27356,19 @@ function _edMarcarFiltrosActivos(){
   .inv-lbl{ font-size:11.5px; font-weight:800; color:var(--text3); margin-top:10px; display:block; letter-spacing:.3px; }
   .inv-in{ width:100%; border:1px solid var(--border); border-radius:10px; padding:9px 11px; font-size:14px; background:var(--panel); color:var(--text); font-family:inherit; }
   .inv-aviso{ background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:10px; }
+  /* ── Modo oscuro ── */
+  html[data-theme="dark"] .inv-card.contado{ background:#0f2e25; border-color:#22c58a; }
+  html[data-theme="dark"] .inv-card:hover{ box-shadow:0 8px 18px rgba(0,0,0,.45); }
+  html[data-theme="dark"] .inv-tabla-sec tr.kb td{ background:#1e3a5f; }
+  html[data-theme="dark"] .inv-tabla-sec tr[data-sku]:hover td{ background:#1c2d45; }
+  html[data-theme="dark"] .inv-chips button.on{ background:#4a3a0c; border-color:#d9a21b; color:#ffe7a3; }
+  html[data-theme="dark"] .inv-aviso{ background:#3a2410; border-color:#7c4a1a; color:#fdba74; }
+  html[data-theme="dark"] .inv-aviso[style*="ecfdf5"]{ background:#0f2e25 !important; border-color:#1f6b50 !important; color:#6ee7b7 !important; }
+  html[data-theme="dark"] #inv-f-tot{ color:#6ee7b7 !important; }
+  html[data-theme="dark"] .inv-card .s, html[data-theme="dark"] .inv-tabla td[style*="0284c7"]{ color:#38a5e6 !important; }
+  html[data-theme="dark"] .inv-buscar input, html[data-theme="dark"] .inv-cant input{ border-color:#38a5e6; }
+  html[data-theme="dark"] .inv-tabs button.act{ box-shadow:0 1px 3px rgba(0,0,0,.5); }
+  html[data-theme="dark"] #inv-root input::placeholder{ color:#76829a; }
   @media (max-width:640px){ #inv-head h2{ width:100%; } .inv-grid{ grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); } }
 </style>
 <div id="inv-root">
@@ -27370,11 +27383,20 @@ function _edMarcarFiltrosActivos(){
     <button class="inv-btn" onclick="_inv.exportar()" title="Excel con el mismo formato del año pasado: una hoja por sector + consolidado + registro manual">⬇ Excel</button>
     <span style="flex:1"></span>
     <span id="inv-estado" style="font-size:11.5px;color:var(--text3);"></span>
+    <button class="inv-btn" id="inv-btn-tema" onclick="_invTema()" title="Modo oscuro">🌙</button>
     <button class="inv-btn" onclick="_invCerrar()">✕ Cerrar</button>
   </div>
   <div id="inv-body"></div>
 </div>
 <script>
+// Modo oscuro desde el Inventario: usa el mismo tema (y la misma preferencia guardada) que el resto de la página
+function _invTemaBoton(){ const b = document.getElementById('inv-btn-tema'); if (!b) return; const o = document.documentElement.getAttribute('data-theme') === 'dark'; b.textContent = o ? '☀️' : '🌙'; b.title = o ? 'Modo claro' : 'Modo oscuro'; }
+function _invTema(){
+  if (typeof window.toggleTemaOscuro === 'function') window.toggleTemaOscuro();
+  else { const o = document.documentElement.getAttribute('data-theme') === 'dark'; if (o) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', 'dark'); try { localStorage.setItem('dentalab_pedido_tema', o ? 'light' : 'dark'); } catch (e) {} }
+  _invTemaBoton();
+}
+_invTemaBoton();
 // ══ Inventario (solo admin) ═══════════════════════════════════════════════════════════
 // Sección para contar el stock desde cero con las fotos y el buscador del catálogo.
 // Se guarda en Firebase (dentalab/inventario/<id>): pueden contar varias personas a la vez
@@ -27563,7 +27585,7 @@ function _edMarcarFiltrosActivos(){
       b.innerHTML = `
         <div id="inv-aviso-quien"></div>
         <div class="inv-buscar">
-          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad (Shift+Q: cantidad rápida)" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
+          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad (Shift+Q: cantidad rápida · Tab: buscar en lo contado)" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
           <button class="inv-btn" id="inv-voz-btn" onclick="_inv.voz()" title="Contar por voz (manos libres)" style="${vozSoportada() ? '' : 'display:none;'}">${VOZ.on ? '🎤 Escuchando' : '🎤'}</button>
           <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
         </div>
@@ -27598,7 +27620,7 @@ function _edMarcarFiltrosActivos(){
           <div class="inv-tit" id="inv-ctit" style="margin:0;"></div>
           <input id="inv-cfil" class="inv-in" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
             placeholder="🔎 Buscar en lo ya contado (producto, SKU, vencimiento, obs., quién)" value="${esc(S.qCont || '')}"
-            style="max-width:420px;padding:7px 11px;font-size:13px;" oninput="_inv.qCont(this.value)" onkeydown="if(event.key==='Escape'&&this.value){event.stopPropagation();this.value='';_inv.qCont('');}">
+            style="max-width:420px;padding:7px 11px;font-size:13px;" oninput="_inv.qCont(this.value)" onkeydown="_inv.teclaCont(event,this)">
         </div><div id="inv-ctabla"></div>`;
     }
     pintarContados();
@@ -27688,6 +27710,8 @@ function _edMarcarFiltrosActivos(){
   function teclaQ(e, inp){
     const cards = [...document.querySelectorAll('#inv-res .inv-card')];
     const k = e.key;
+    // Tab: pasar al buscador de "lo ya contado" (si está a la vista)
+    if (k === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) { const f = $('inv-cfil'); if (f) { e.preventDefault(); f.focus(); f.select(); return; } }
     const filaSel = document.querySelector('#inv-res .inv-tabla-sec tr.kb');
     if (k === 'Enter' && filaSel && !inp.value.trim()) { e.preventDefault(); abrirFicha({ sku: filaSel.dataset.sku }); return; }
     if (k === 'Enter') { e.preventDefault(); clearTimeout(S._tq); if (inp.value !== S.q || !cards.length) { S.q = inp.value; pintarResultados(); } const cs = [...document.querySelectorAll('#inv-res .inv-card')]; const c = cs[S.sel >= 0 ? S.sel : 0]; if (c) c.click(); return; }
@@ -28482,6 +28506,21 @@ function _edMarcarFiltrosActivos(){
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
     mas(d){ const i = $('inv-f-cant'); i.value = Math.max(0, (Number(i.value) || 0) + d); if (!TACTIL) i.focus(); _inv.totSuma(); },
     teclaQ,
+    // Buscador de lo ya contado: Tab vuelve al buscador principal; Esc lo borra; ↑↓ y Enter recorren la tabla
+    teclaCont(e, inp){
+      if (e.key === 'Escape' && inp.value) { e.stopPropagation(); inp.value = ''; _inv.qCont(''); return; }
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) { const q = $('inv-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') {
+        const filas = [...document.querySelectorAll('#inv-res .inv-tabla-sec tr[data-sku]')];
+        if (!filas.length) return;
+        e.preventDefault();
+        let i = filas.findIndex(f => f.classList.contains('kb'));
+        if (e.key === 'Enter') { const f = filas[i >= 0 ? i : 0]; if (f) abrirFicha({ sku: f.dataset.sku }); return; }
+        i = e.key === 'ArrowDown' ? Math.min(filas.length - 1, i + 1) : i - 1;
+        filas.forEach((f, n) => f.classList.toggle('kb', n === i));
+        if (i >= 0) filas[i].scrollIntoView({ block: 'nearest' });
+      }
+    },
     serieCuenta(){ const n = leerSeries().length, e = $('inv-f-serie-n'); if (e) e.textContent = n ? n + ' número' + (n !== 1 ? 's' : '') + ' de serie' : ''; },
     voz(){
       if (VOZ.on) { vozApagar(); aviso('🎤 Micrófono apagado'); return; }
