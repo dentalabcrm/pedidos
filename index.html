@@ -27914,12 +27914,14 @@ _invTemaBoton();
   // Renglones con problema (Vencido / Roto / Discontinuado en observaciones) van en rojo: fondo rojo
   // claro y letra roja oscura. Se agregan esos estilos a los de la planilla original.
   const esProblema = c => /vencid|\brot[oa]s?\b|discontinu/i.test(String(c.obs || '') + ' ' + String(c.venc || ''));
-  const ROJO = {}; let ST_STOCK_ENC = 5;
+  // "Vencimiento antes de Marzo" (vence pronto): renglón en amarillo. Si además es un problema, gana el rojo.
+  const esVencePronto = c => /antes de marzo/i.test(String(c.venc || ''));
+  const ROJO = {}, AMARILLO = {}; let ST_STOCK_ENC = 5;
   const XL_STYLES_FINAL = (() => {
     let st = XL_STYLES;
     const nFont = +st.match(/<fonts count="(\d+)"/)[1], nFill = +st.match(/<fills count="(\d+)"/)[1], nXf = +st.match(/<cellXfs count="(\d+)"/)[1];
-    st = st.replace(/<fonts count="\d+"([^>]*)>([\s\S]*?)<\/fonts>/, (m, a, b) => `<fonts count="${nFont + 1}"${a}>${b}<font><b/><color rgb="FF9C0006"/><name val="Arial"/><scheme val="minor"/></font></fonts>`);
-    st = st.replace(/<fills count="\d+"([^>]*)>([\s\S]*?)<\/fills>/, (m, a, b) => `<fills count="${nFill + 1}"${a}>${b}<fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor rgb="FFFFC7CE"/></patternFill></fill></fills>`);
+    st = st.replace(/<fonts count="\d+"([^>]*)>([\s\S]*?)<\/fonts>/, (m, a, b) => `<fonts count="${nFont + 2}"${a}>${b}<font><b/><color rgb="FF9C0006"/><name val="Arial"/><scheme val="minor"/></font><font><b/><color rgb="FF9C5700"/><name val="Arial"/><scheme val="minor"/></font></fonts>`);
+    st = st.replace(/<fills count="\d+"([^>]*)>([\s\S]*?)<\/fills>/, (m, a, b) => `<fills count="${nFill + 2}"${a}>${b}<fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor rgb="FFFFC7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/><bgColor rgb="FFFFEB9C"/></patternFill></fill></fills>`);
     const bloque = st.match(/<cellXfs count="\d+"[^>]*>([\s\S]*?)<\/cellXfs>/)[1];
     const xfs = bloque.match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g);
     // Stock centrado (antes quedaba a la derecha, pegado al Vencimiento)
@@ -27931,6 +27933,10 @@ _invTemaBoton();
     [11, 8, 12, 13, 16, 15].forEach((k, i) => {
       ROJO[k] = nXf + i;
       nuevos.push(xfs[k].replace(/fillId="\d+"/, `fillId="${nFill}"`).replace(/fontId="\d+"/, `fontId="${nFont}"`).replace('<xf ', '<xf applyFill="1" '));
+    });
+    [11, 8, 12, 13, 16, 15].forEach(k => {
+      AMARILLO[k] = nXf + nuevos.length;
+      nuevos.push(xfs[k].replace(/fillId="\d+"/, `fillId="${nFill + 1}"`).replace(/fontId="\d+"/, `fontId="${nFont + 1}"`).replace('<xf ', '<xf applyFill="1" '));
     });
     ST_STOCK_ENC = nXf + nuevos.length; nuevos.push(centrar(xfs[5])); // encabezado "Stock" centrado
     st = st.replace(/<cellXfs count="\d+"([^>]*)>([\s\S]*?)<\/cellXfs>/, (m, a, b) => `<cellXfs count="${nXf + nuevos.length}"${a}>${b}${nuevos.join('')}</cellXfs>`);
@@ -27954,7 +27960,7 @@ _invTemaBoton();
     for (let r = 7; r <= fin; r++) {
       const c = R[r - 7];
       const desc = c ? (c.desc || (catalogoBySku.get(c.sku) || {}).n || '') : '';
-      const st = k => (c && esProblema(c)) ? ROJO[k] : k; // vencidos / rotos / discontinuados: renglón en rojo
+      const st = k => (c && esProblema(c)) ? ROJO[k] : (c && esVencePronto(c)) ? AMARILLO[k] : k; // vencidos / rotos / discontinuados: rojo · vence antes de marzo: amarillo
       x += `<row r="${r}" ht="22.5" customHeight="1">`
         + (c ? cel('A' + r, st(11), skuVal(c.sku)) : cel('A' + r, 11)) // SKU alineado a la izquierda (numéricos y con letras parejos)
         + cel('B' + r, st(8), desc) // texto fijo (ya no depende de la hoja SKU)
