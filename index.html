@@ -27389,6 +27389,7 @@ function _edMarcarFiltrosActivos(){
   /* Repartir por vencimiento */
   .inv-rep-link{ background:none; border:none; color:#0284c7; font-weight:700; font-size:12.5px; cursor:pointer; padding:6px 0; text-align:left; font-family:inherit; }
   .inv-rep-link:hover{ text-decoration:underline; }
+  .inv-rep-link:focus{ outline:2px solid #0284c7; outline-offset:2px; border-radius:6px; background:rgba(2,132,199,.08); }
   #inv-rep{ border:1px solid var(--border); border-radius:10px; padding:6px 10px; margin-top:2px; }
   .inv-rep-fila{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0; border-bottom:1px dashed var(--border); font-size:13px; font-weight:600; }
   .inv-rep-fila input{ width:90px; padding:6px 8px; border:1.5px solid var(--border); border-radius:8px; font-size:15px; font-weight:800; text-align:center; background:var(--panel); color:var(--text); }
@@ -27734,11 +27735,11 @@ _invTemaBoton();
       <input type="hidden" id="inv-f-venc" value="${esc((base && base.venc) || 'No corresponde')}">
       <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${((base && base.venc) || 'No corresponde') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
       ${!ed ? `<div id="inv-rep-wrap" style="${dest ? 'display:none;' : ''}">
-        <button type="button" id="inv-rep-btn" class="inv-rep-link" onclick="_inv.reparto(true)">➗ ¿Hay de distintos vencimientos? Repartir la cantidad</button>
+        <button type="button" id="inv-rep-btn" data-nav class="inv-rep-link" onclick="_inv.reparto(true)">➗ ¿Hay de distintos vencimientos? Repartir la cantidad</button>
         <div id="inv-rep" style="display:none;">
           ${VENC_OPC.map(v => `<div class="inv-rep-fila"><span>${esc(v)}</span><input data-nav data-rep="${esc(v)}" type="number" min="0" inputmode="numeric" autocomplete="off" placeholder="0" oninput="_inv.repCuenta()" onkeydown="_inv.repTecla(event,this)"></div>`).join('')}
           <div id="inv-rep-est"></div>
-          <button type="button" class="inv-rep-link" onclick="_inv.reparto(false)">✕ No repartir (todo con un solo vencimiento)</button>
+          <button type="button" data-nav class="inv-rep-link" onclick="_inv.reparto(false)">✕ No repartir (todo con un solo vencimiento)</button>
         </div></div>` : ''}
       <label class="inv-lbl">OBSERVACIONES (opcional)</label>
       <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${base && (base.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
@@ -27809,7 +27810,7 @@ _invTemaBoton();
   }
   function teclaFicha(e){
     const ficha = document.getElementById('inv-ficha'); if (!ficha) return;
-    const filas = [...ficha.querySelectorAll('[data-nav]')];
+    const filas = [...ficha.querySelectorAll('[data-nav]')].filter(f => f.offsetParent !== null || f === document.activeElement); // solo lo que se ve
     const act = document.activeElement;
     const fila = filas.find(f => f === act || f.contains(act));
     const k = e.key;
