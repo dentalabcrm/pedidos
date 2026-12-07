@@ -1292,10 +1292,10 @@ function _descTodosValor(){
   for (const sku of carrito.keys()) { const d = _descItemCarrito.get(sku); const x = d && d.m === 'pct' && d.v > 0 ? d.v : 0; if (v === null) v = x; else if (v !== x) return ''; }
   return v > 0 ? String(v).replace('.', ',') : '';
 }
-function _htmlCtlDescTodos(grande){
+function _htmlCtlDescTodos(grande, siempre){
   if (!esAdminCatalogo() || !carrito.size) return '';
   const v = _descTodosValor(), fs = grande ? '12.5px' : '12px', pad = grande ? '5px 8px' : '3px 6px';
-  return `<div class="${v ? '' : 'desc-g-hover'}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:${fs};font-weight:700;color:var(--text2);margin-bottom:8px;" title="Pone el mismo % en el descuento de cada producto (como hacerlo uno por uno). Después podés cambiar alguno a mano.">
+  return `<div class="${v || siempre ? '' : 'desc-g-hover'}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:${fs};font-weight:700;color:var(--text2);margin-bottom:8px;" title="Pone el mismo % en el descuento de cada producto (como hacerlo uno por uno). Después podés cambiar alguno a mano.">
       <span>🏷️ Mismo % a cada producto</span>
       <span style="display:flex;align-items:center;gap:6px;">
         <input type="text" inputmode="decimal" value="${escHtml(v)}" placeholder="0" onchange="setDescTodosCarrito(this.value)" onkeydown="if(event.key==='Enter')this.blur()" onclick="this.select()" style="width:${grande ? 90 : 70}px;border:1px solid var(--border);border-radius:6px;padding:${pad};font-size:${fs};background:var(--panel);color:var(--text);text-align:right;">
@@ -6834,7 +6834,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
         ${(() => {
           if (_dual) return '';
           const _dgM = descuentoGlobalMontoCarrito(), _verTot = (!_esPresu || _pedidoFullMostrarTotal), g = _descGlobalCarrito;
-          const ctl = (esAdmin ? _htmlCtlDescTodos(true) : '') + (esAdmin ? `<div class="${_dgM > 0 ? '' : 'desc-g-hover'}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--text2);margin-bottom:8px;">
+          const ctl = (esAdmin ? _htmlCtlDescTodos(true, _esPresu) : '') + (esAdmin ? `<div class="${_dgM > 0 || _esPresu ? '' : 'desc-g-hover'}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--text2);margin-bottom:8px;">
               <span>🏷️ Descuento global sobre subtotal</span>
               <span style="display:flex;align-items:center;gap:6px;">
                 <input type="text" inputmode="decimal" value="${g.v > 0 ? escHtml(String(g.v).replace('.', ',')) : ''}" placeholder="0" onchange="setDescGlobalCarrito(this.value)" onkeydown="if(event.key==='Enter')this.blur()" onclick="this.select()" style="width:90px;border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12.5px;background:var(--panel);color:var(--text);text-align:right;">
