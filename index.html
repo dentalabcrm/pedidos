@@ -28057,7 +28057,7 @@ _invTemaBoton();
       // Ordenados por SKU de menor a mayor, leyendo los números como números (244, 888, 1002, 31024-4, 32791…)
       const R = C.filter(c => c.sector === sec).sort((a, b) => String(a.sku).localeCompare(String(b.sku), 'es', { numeric: true, sensitivity: 'base' }) || (a.ts || 0) - (b.ts || 0));
       const h = hojaSector(sec, R, tId, tId + 1); tId += 2;
-      hojas.push({ nombre: nomHoja(sec), ws: h.ws, tablas: h.tablas });
+      hojas.push({ nombre: nomHoja(sec), ws: h.ws, tablas: h.tablas, sec });
     });
     // Solo las hojas de los sectores. Las demás (SKU, Registro Manual, Consolidado, Diferencias Yiqi)
     // quedan apagadas: para volver a incluirlas, cambiar HOJAS_EXTRA a true.
@@ -28083,6 +28083,9 @@ _invTemaBoton();
     }
     if (!hojas.length) { const h = hojaSector(S.sector || 'Sector', [], tId, tId + 1); hojas.push({ nombre: nomHoja(S.sector || 'Sector'), ws: h.ws, tablas: h.tablas }); }
 
+    // El Excel abre en la hoja del sector que tenés elegido ahora (antes abría siempre en la primera)
+    let activa = hojas.findIndex(h => h.sec === S.sector); if (activa < 0) activa = 0;
+    hojas[activa].ws = hojas[activa].ws.replace('<sheetView ', '<sheetView tabSelected="1" ');
     // Paquete
     const files = [];
     let nTabla = 0; const tablasCT = [];
@@ -28097,7 +28100,7 @@ _invTemaBoton();
     files.unshift(
       ['[Content_Types].xml', HEAD + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${hojas.map((h, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${tablasCT.map(k => `<Override PartName="/xl/tables/table${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`).join('')}</Types>`],
       ['_rels/.rels', HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ['xl/workbook.xml', HEAD + `<workbook ${NS}><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${hojas.map((h, i) => `<sheet name="${xe(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+      ['xl/workbook.xml', HEAD + `<workbook ${NS}><workbookPr/><bookViews><workbookView activeTab="${activa}"${activa ? ` firstSheet="0"` : ''}/></bookViews><sheets>${hojas.map((h, i) => `<sheet name="${xe(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
       ['xl/_rels/workbook.xml.rels', HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hojas.map((h, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${hojas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId${hojas.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>`],
       ['xl/styles.xml', XL_STYLES_FINAL],
       ['xl/theme/theme1.xml', XL_THEME]
