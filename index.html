@@ -27414,6 +27414,14 @@ _invTemaBoton();
   const nz = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const foto = (it, w) => it && it.img ? `https://drive.google.com/thumbnail?id=${it.img}&sz=w${w || 150}` : '';
   const hora = ts => { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  // Un ajuste: "+3 JUAN (13:52)"; si fue otro día que la primera carga: "−1 PEPE (8/12 09:10)"
+  const horaAjuste = (ts, base) => {
+    const d = new Date(ts); if (!ts || isNaN(d)) return '';
+    const hm = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const b = new Date(base); const mismoDia = base && !isNaN(b) && b.toDateString() === d.toDateString();
+    return mismoDia ? hm : `${d.getDate()}/${d.getMonth() + 1} ${hm}`;
+  };
+  const ajusteTxt = (x, base, nom = n => n) => { const h = horaAjuste(x.ts, base); return (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + x.cant) + (x.quien ? ' ' + nom(x.quien) : '') + (h ? ` (${h})` : ''); };
   const fallo = e => { console.error('[Inventario]', e); aviso('⚠ No se pudo guardar en Firebase: ' + (e && e.message || e), 'error'); };
   const conteosArr = () => Object.entries(S.conteos || {}).map(([id, c]) => Object.assign({ id }, c));
   // El nombre se lee siempre del campo "Quién cuenta" (el navegador a veces lo completa solo,
@@ -27557,7 +27565,7 @@ _invTemaBoton();
           <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
           <td style="white-space:nowrap;">${esc(c.venc || '')}</td>
           <td>${esc(c.obs || '')}${c.series && c.series.length ? `${c.obs ? '<br>' : ''}<small style="font-family:'DM Mono',monospace;color:var(--text2);">N° serie: ${c.series.map(esc).join(', ')}</small>` : ''}</td>
-          <td style="white-space:nowrap;color:var(--text3);">${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? `<br><b style="color:#059669">ajustes ${c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + esc(x.cant)) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ')}</b>` : ''}</td>
+          <td style="white-space:nowrap;color:var(--text3);">${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? `<div style="color:#059669;font-weight:700;margin-top:2px;line-height:1.35;"><span style="font-size:10.5px;letter-spacing:.3px;">AJUSTES</span>${c.sumas.map(x => `<div>${esc(ajusteTxt(x, c.ts))}</div>`).join('')}</div>` : ''}</td>
           <td class="num" style="font-size:16px;font-weight:800;">${esc(c.cant)}</td>
           <td style="white-space:nowrap;text-align:right;"><button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button> <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></td>
         </tr>`;
@@ -27566,7 +27574,7 @@ _invTemaBoton();
   function filaConteo(c, conFoto){
     const it = catalogoBySku.get(c.sku);
     return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
-      <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? ' · <b style="color:#059669">ajustes ' + c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + esc(x.cant)) + (x.quien ? ' ' + esc(x.quien) : '')).join(', ') + '</b>' : ''}</small></div>
+      <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? ' · <b style="color:#059669">ajustes ' + c.sumas.map(x => esc(ajusteTxt(x, c.ts))).join(', ') + '</b>' : ''}</small></div>
       <span class="c">${esc(c.cant)}</span>
       <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
       <button class="inv-btn peligro" title="Borrar" onclick="_inv.borrar('${c.id}')">🗑</button></div>`;
@@ -27914,7 +27922,7 @@ _invTemaBoton();
   const nombreLindo = n => String(n || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es').replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toLocaleUpperCase('es'));
   const claveNombre = n => String(n || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const listaNombres = arr => { const vistos = new Map(); arr.forEach(n => { const k = claveNombre(n); if (k && !vistos.has(k)) vistos.set(k, nombreLindo(n)); }); return [...vistos.values()].join(', '); };
-  const quienHoraTxt = c => [(nombreLindo(c.quien) + ' ' + hora(c.ts)).trim(), c.sumas && c.sumas.length ? 'ajustes ' + c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + x.cant) + (x.quien ? ' ' + nombreLindo(x.quien) : '')).join(', ') : ''].filter(Boolean).join(' · ');
+  const quienHoraTxt = c => [(nombreLindo(c.quien) + ' ' + hora(c.ts)).trim(), c.sumas && c.sumas.length ? 'ajustes: ' + c.sumas.map(x => ajusteTxt(x, c.ts, nombreLindo)).join(', ') : ''].filter(Boolean).join(' · ');
   // Renglones con problema (Vencido / Roto / Discontinuado en observaciones) van en rojo: fondo rojo
   // claro y letra roja oscura. Se agregan esos estilos a los de la planilla original.
   const esProblema = c => /vencid|\brot[oa]s?\b|discontinu/i.test(String(c.obs || '') + ' ' + String(c.venc || ''));
