@@ -27829,7 +27829,9 @@ _invTemaBoton();
       if (fila.classList.contains('inv-venc')) { const i = filas.indexOf(fila), sig = filas[i + 1]; if (sig) { sig.focus(); if (sig.classList.contains('inv-chips')) kbChip(sig, 0); } }
       return;
     }
-    if (k === 'Enter') { if (act && act.tagName === 'BUTTON' && !enChips) return; e.preventDefault(); guardar(); return; }
+    // Enter sobre un botón (ej. "¿Hay de distintos vencimientos?", Cancelar): lo aprieta. Se hace a mano porque
+    // otros atajos de la página (p. ej. con el mouse sobre una tarjeta de atrás) cancelaban el Enter del navegador.
+    if (k === 'Enter') { e.preventDefault(); if (act && act.tagName === 'BUTTON' && !enChips) { e.stopPropagation(); act.click(); return; } guardar(); return; }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       e.preventDefault();
       let i = filas.indexOf(fila); i = k === 'ArrowDown' ? Math.min(filas.length - 1, i + 1) : Math.max(0, i - 1);
