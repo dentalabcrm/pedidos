@@ -27948,7 +27948,7 @@ _invTemaBoton();
   })();
   // Hoja de un sector = "Registro de productos" del año pasado
   function hojaSector(sec, R, tDatos, tReg){
-    const quien = listaNombres(R.map(c => c.quien)) || nombreLindo(quienAhora());
+    const quien = nombreLindo(quienAhora()) || listaNombres(R.map(c => c.quien)); // Encargado = el nombre puesto en "Quién cuenta" al exportar (si está vacío, los que contaron)
     const fin = Math.max(R.length + 6 + 100, 300); // filas libres con la fórmula, como en el original
     // Ancho de Observaciones y Quién · hora según lo más largo que haya (se va adaptando)
     const obsTxt = c => [c.obs || '', c.series && c.series.length ? 'N° serie: ' + c.series.join(', ') : ''].filter(Boolean).join(' · ');
@@ -27997,7 +27997,7 @@ _invTemaBoton();
   // Hoja "Registro Manual" = igual a la del año pasado (Código · Descripción combinada B:D · Stock · Vencimiento)
   function hojaManual(M){
     const secs = [...new Set(M.map(c => c.sector).filter(Boolean))].join(', ');
-    const quien = listaNombres(M.map(c => c.quien)) || nombreLindo(quienAhora());
+    const quien = nombreLindo(quienAhora()) || listaNombres(M.map(c => c.quien)); // Encargado = el nombre puesto en "Quién cuenta" al exportar (si está vacío, los que contaron)
     const fin = Math.max(69, M.length + 2 + 20);
     let x = `<row r="1">${cel('A1', 31, 'Sector: ' + secs)}${cel('D1', 31, 'Encargado: ' + quien)}</row>`;
     x += `<row r="2" ht="21" customHeight="1">${cel('A2', 32, 'Código')}${cel('B2', 33, 'Descripción')}${cel('C2', 34)}${cel('D2', 35)}${cel('E2', 32, 'Stock')}${cel('F2', 32, 'Vencimiento')}</row>`;
