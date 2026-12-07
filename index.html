@@ -27910,7 +27910,11 @@ _invTemaBoton();
   const col = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 
   // Columna "Quién · hora" (la misma de la lista del sector): quién lo cargó, cuándo y los ajustes (+ / −)
-  const quienHoraTxt = c => [((c.quien || '') + ' ' + hora(c.ts)).trim(), c.sumas && c.sumas.length ? 'ajustes ' + c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + x.cant) + (x.quien ? ' ' + x.quien : '')).join(', ') : ''].filter(Boolean).join(' · ');
+  // Nombres: "juan", "Juan" y "JUAN" son la misma persona → se escribe una sola vez, como "Juan"
+  const nombreLindo = n => String(n || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es').replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toLocaleUpperCase('es'));
+  const claveNombre = n => String(n || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const listaNombres = arr => { const vistos = new Map(); arr.forEach(n => { const k = claveNombre(n); if (k && !vistos.has(k)) vistos.set(k, nombreLindo(n)); }); return [...vistos.values()].join(', '); };
+  const quienHoraTxt = c => [(nombreLindo(c.quien) + ' ' + hora(c.ts)).trim(), c.sumas && c.sumas.length ? 'ajustes ' + c.sumas.map(x => (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + x.cant) + (x.quien ? ' ' + nombreLindo(x.quien) : '')).join(', ') : ''].filter(Boolean).join(' · ');
   // Renglones con problema (Vencido / Roto / Discontinuado en observaciones) van en rojo: fondo rojo
   // claro y letra roja oscura. Se agregan esos estilos a los de la planilla original.
   const esProblema = c => /vencid|\brot[oa]s?\b|discontinu/i.test(String(c.obs || '') + ' ' + String(c.venc || ''));
@@ -27944,7 +27948,7 @@ _invTemaBoton();
   })();
   // Hoja de un sector = "Registro de productos" del año pasado
   function hojaSector(sec, R, tDatos, tReg){
-    const quien = [...new Set(R.map(c => c.quien).filter(Boolean))].join(', ') || quienAhora();
+    const quien = listaNombres(R.map(c => c.quien)) || nombreLindo(quienAhora());
     const fin = Math.max(R.length + 6 + 100, 300); // filas libres con la fórmula, como en el original
     // Ancho de Observaciones y Quién · hora según lo más largo que haya (se va adaptando)
     const obsTxt = c => [c.obs || '', c.series && c.series.length ? 'N° serie: ' + c.series.join(', ') : ''].filter(Boolean).join(' · ');
@@ -27993,7 +27997,7 @@ _invTemaBoton();
   // Hoja "Registro Manual" = igual a la del año pasado (Código · Descripción combinada B:D · Stock · Vencimiento)
   function hojaManual(M){
     const secs = [...new Set(M.map(c => c.sector).filter(Boolean))].join(', ');
-    const quien = [...new Set(M.map(c => c.quien).filter(Boolean))].join(', ') || quienAhora();
+    const quien = listaNombres(M.map(c => c.quien)) || nombreLindo(quienAhora());
     const fin = Math.max(69, M.length + 2 + 20);
     let x = `<row r="1">${cel('A1', 31, 'Sector: ' + secs)}${cel('D1', 31, 'Encargado: ' + quien)}</row>`;
     x += `<row r="2" ht="21" customHeight="1">${cel('A2', 32, 'Código')}${cel('B2', 33, 'Descripción')}${cel('C2', 34)}${cel('D2', 35)}${cel('E2', 32, 'Stock')}${cel('F2', 32, 'Vencimiento')}</row>`;
