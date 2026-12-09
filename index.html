@@ -27798,8 +27798,8 @@ _invTemaBoton();
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
       <input type="hidden" id="inv-f-venc" value="${esc((base && base.venc) || 'No corresponde')}">
       <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${((base && base.venc) || 'No corresponde') === v ? 'on' : ''}">${puntoVenc(v)}${esc(v)}</button>`).join('')}</div>
-      ${!ed ? `<div id="inv-rep-wrap" style="${dest ? 'display:none;' : ''}">
-        <button type="button" id="inv-rep-btn" data-nav class="inv-rep-link" onclick="_inv.reparto(true)">➗ ¿Hay de distintos vencimientos? Repartir la cantidad</button>
+      ${true ? `<div id="inv-rep-wrap">
+        <button type="button" id="inv-rep-btn" data-nav class="inv-rep-link" onclick="_inv.reparto(true)">${(ed || dest) ? `➗ ¿Hay de distintos vencimientos? Repartir los ${esc((ed || dest).cant)} ya contados` : '➗ ¿Hay de distintos vencimientos? Repartir la cantidad'}</button>
         <div id="inv-rep" style="display:none;">
           ${VENC_OPC.map(v => `<div class="inv-rep-fila"><span>${puntoVenc(v)}${esc(v)}</span><input data-nav data-rep="${esc(v)}" type="number" min="0" inputmode="numeric" autocomplete="off" placeholder="0" oninput="_inv.repCuenta()" onkeydown="_inv.repTecla(event,this)"></div>`).join('')}
           <div id="inv-rep-est"></div>
@@ -27969,6 +27969,12 @@ _invTemaBoton();
   }
 
   // Guardar repartido: un renglón por cada vencimiento con cantidad (mismas observaciones; los N° de serie van en el primero)
+  // Renglón ya cargado sobre el que se reparte: el que se está editando, o el lote elegido en Sumar/Quitar
+  function repDestino(){
+    const id = $('inv-f-id') && $('inv-f-id').value; if (id && S.conteos[id]) return id;
+    const m = $('inv-f-modo') ? $('inv-f-modo').value : '', d = $('inv-f-dest') ? $('inv-f-dest').value : '';
+    return d && m !== 'aparte' && S.conteos[d] ? d : '';
+  }
   function guardarReparto(){
     const ins = [...document.querySelectorAll('#inv-rep input[data-rep]')];
     if (ins.some(i => String(i.value).trim() !== '' && (isNaN(Number(i.value)) || Number(i.value) < 0))) { aviso('Revisá las cantidades del reparto', 'warn'); return; }
@@ -27980,6 +27986,20 @@ _invTemaBoton();
       const tot = Number(tt);
       if (isNaN(tot) || tot < 0) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); return; }
       if (tot !== suma) { aviso(`Repartiste ${suma} de ${tot}: ${suma < tot ? 'faltan ' + (tot - suma) : 'sobran ' + (suma - tot)}`, 'warn'); return; }
+    }
+    // Repartir un renglón ya contado: ese renglón queda con uno de los vencimientos y el resto va en renglones nuevos
+    const dId = repDestino();
+    if (dId) {
+      const ex = S.conteos[dId];
+      const obs = String($('inv-f-obs').value).trim(), series = leerSeries();
+      let k = partes.findIndex(p => p.venc === (ex.venc || 'No corresponde')); if (k < 0) k = 0;
+      S._guardando = Date.now();
+      const ahora = Date.now(), ref = db.ref(`${RAIZ}/${S.inv}/conteos`);
+      const tareas = [db.ref(`${RAIZ}/${S.inv}/conteos/${dId}`).update({ cant: partes[k].cant, venc: partes[k].venc, obs, series, editadoPor: quienAhora(), editado: ahora })];
+      partes.forEach((p, n) => { if (n !== k) tareas.push(ref.push({ sku: ex.sku, desc: ex.desc || '', cant: p.cant, venc: p.venc, obs, series: [], manual: !!ex.manual, sector: ex.sector || S.sector, quien: quienAhora(), ts: ahora + n + 1 })); });
+      Promise.all(tareas).then(() => aviso(`✓ ${ex.desc || ex.sku}: ${suma} repartidos en ${partes.length} ${partes.length !== 1 ? 'renglones' : 'renglón'}: ${partes.map(p => p.cant + ' ' + p.venc.replace(/^Vencimiento /, '')).join(' · ')}`)).catch(fallo);
+      S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
+      return;
     }
     const manual = !!$('inv-f-sku');
     const sku0 = manual ? String($('inv-f-sku').value).trim() : $('inv-f-skufijo').value;
@@ -28706,6 +28726,7 @@ _invTemaBoton();
     lote(btn){
       btn.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
       _inv.aplicarLote(btn.dataset.id);
+      _inv.reparto(false, true); // otro lote: el reparto pasa a ser sobre ese
     },
     aplicarLote(id){
       const c = S.conteos[id]; if (!c) return;
@@ -28721,8 +28742,22 @@ _invTemaBoton();
     // Repartir la cantidad entre varios vencimientos (se guarda un renglón por cada vencimiento)
     reparto(on, silencio){
       const r = $('inv-rep'), b = $('inv-rep-btn'), ch = document.querySelector('#inv-ficha .inv-venc'); if (!r) return;
+      const abierto = r.style.display !== 'none';
       r.style.display = on ? '' : 'none'; if (b) b.style.display = on ? 'none' : ''; if (ch) ch.style.display = on ? 'none' : '';
       if (!on) r.querySelectorAll('input[data-rep]').forEach(i => { i.value = ''; });
+      // Renglón ya contado (editando, o Sumar/Quitar sobre lo ya contado): se reparte SU total
+      const dId = repDestino(), cant = $('inv-f-cant'), lbl = $('inv-f-lblcant'), tot = $('inv-f-tot');
+      if (on && !abierto && dId) {
+        S._repCantPrev = cant.value; S._repLblPrev = lbl ? lbl.textContent : '';
+        cant.value = Number(S.conteos[dId].cant) || 0;
+        if (lbl) lbl.textContent = 'TOTAL A REPARTIR (lo ya contado; si encontraste más o menos, cambialo)';
+        if (tot) tot.style.display = 'none';
+      } else if (!on && S._repCantPrev !== undefined) {
+        cant.value = S._repCantPrev; if (lbl) lbl.textContent = S._repLblPrev;
+        if (tot) tot.style.display = ($('inv-f-modo') && $('inv-f-modo').value === 'aparte') ? 'none' : '';
+        S._repCantPrev = undefined;
+      }
+      if (b && !on) { const d = repDestino(); b.textContent = d ? `➗ ¿Hay de distintos vencimientos? Repartir los ${Number(S.conteos[d].cant) || 0} ya contados` : '➗ ¿Hay de distintos vencimientos? Repartir la cantidad'; }
       _inv.repCuenta();
       if (silencio) return;
       const f = on ? r.querySelector('input[data-rep]') : ch; if (f) { f.focus(); if (!on) kbChip(f, 0); }
@@ -28752,7 +28787,7 @@ _invTemaBoton();
       ['sumar', 'quitar', 'aparte'].forEach(x => $('inv-modo-' + x).classList.toggle('on', m === x));
       $('inv-f-lblcant').textContent = m === 'sumar' ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : m === 'quitar' ? 'CANTIDAD A QUITAR (se resta)' : 'CANTIDAD (renglón aparte)';
       const t = $('inv-f-tot'); if (t) t.style.display = m === 'aparte' ? 'none' : '';
-      const rw = $('inv-rep-wrap'); if (rw) { rw.style.display = m === 'aparte' ? '' : 'none'; if (m !== 'aparte') _inv.reparto(false, true); }
+      _inv.reparto(false, true); // al cambiar de modo se cierra el reparto (y el botón dice qué va a repartir)
       const lw = $('inv-lote-wrap'); if (lw) lw.style.display = m === 'aparte' ? 'none' : '';
       if (m !== 'aparte' && S._modoPrev === 'aparte') _inv.aplicarLote($('inv-f-dest').value);
       S._modoPrev = m;
