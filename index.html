@@ -6836,7 +6836,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
         ${(() => {
           if (_dual) return '';
           const _dgM = descuentoGlobalMontoCarrito(), _verTot = (!_esPresu || _pedidoFullMostrarTotal), g = _descGlobalCarrito;
-          const ctl = (esAdmin ? _htmlCtlDescTodos(true, _esPresu) : '') + (esAdmin ? `<div class="${_dgM > 0 || _esPresu ? '' : 'desc-g-hover'}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--text2);margin-bottom:8px;">
+          const ctl = (esAdmin ? _htmlCtlDescTodos(true) : '') + (esAdmin ? `<div class="${_dgM > 0 ? '' : 'desc-g-hover'}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--text2);margin-bottom:8px;">
               <span>🏷️ Descuento global sobre subtotal</span>
               <span style="display:flex;align-items:center;gap:6px;">
                 <input type="text" inputmode="decimal" value="${g.v > 0 ? escHtml(String(g.v).replace('.', ',')) : ''}" placeholder="0" onchange="setDescGlobalCarrito(this.value)" onkeydown="if(event.key==='Enter')this.blur()" onclick="this.select()" style="width:90px;border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12.5px;background:var(--panel);color:var(--text);text-align:right;">
