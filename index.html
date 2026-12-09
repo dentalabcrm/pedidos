@@ -12733,6 +12733,9 @@ document.addEventListener('keydown', (e) => {
   const MAP_CEDI = {155:'Deposito 1 - Local',157:'Deposito Central',159:'Deposito 7 - Jorge',161:'Deposito ML Full',156:'Exposiciones',160:'Reserva',154:'En transito'};
   const MAP_TIFA = {1:'A',2:'B',3:'C',17:'S',12:'TFA',11:'TFB',16:'X',19:'XE'};
   const MAP_PUVE = {2:'4',8:'5',12:'6',15:'7',16:'9',14:'98',7:'99',9:'RV - YiQi'};
+  // Punto de venta 98 → la factura es "X" (aunque Yiqi la traiga como "A"): en la grilla se muestra, ordena y busca como X
+  const _PV98 = 14, _TIFA_X = 16;
+  const tifaDe = r => Number(r && r.PUVE_ID_PUVE) === _PV98 ? _TIFA_X : (r ? r.TIFA_ID_TIFA : '');
   const MAP_VEHA = {12:'Aris Samandjian',13:'Mercado Libre',4:'Juan Martin Gaffuri',8:'Federico Silva',7:'Eduardo Balassanian',5:'Jorge Campagnoli',3:'Carlos Cirigliano',1:'Local',10:'Mostrador',11:'Patricia Bazan',6:'POS Factura',9:'Showroom',2:'Gregorio Samandjian'};
   const MAP_COVE = {3:'Contado',6:'Transferencia bancaria',5:'Mercado Pago',7:'Tarjeta de Crédito',8:'Tarjeta de Débito',9:'Cuenta Corriente',4:'Cuenta Corriente - 30 días',2:'15 Días Fecha de Factura',1:'30 Días Fecha de Factura',10:'15 + 15 días F.P.F.'};
   const MAP_EXTE = {13:'WhatsApp',3:'Local',4:'Jorge (Dep 7)',6:'Gregorio (Dep 2)',10:'E. Balassanian',11:'Web',16:'Sólo Factura',2:'MercadoLibre'};
@@ -12967,6 +12970,7 @@ document.addEventListener('keydown', (e) => {
     try {
       const nuevos = await fetchRows();
       rows = nuevos; lastTs = Date.now(); saveCache();
+      setTimeout(autoCorregirX, 400); // PV 98 → Tipo de Factura X, guardado en Yiqi
       if (manual) toast(`✓ ${rows.length} pedidos actualizados desde Yiqi`, 'success');
     } catch(e) {
       if (e.message !== 'SIN_LOGIN') { lastErr = 'No se pudo leer Yiqi: ' + e.message; if (manual) toast('⚠ Error leyendo Yiqi', 'warn'); }
@@ -13018,6 +13022,32 @@ document.addEventListener('keydown', (e) => {
     }
     const aplicado = campo.endsWith('_ID_ORIG') || campo.startsWith('TIFA') ? String(despues[campo] ?? '') === String(valor ?? '') : norm(despues[campo]) === norm(valor);
     return { despues, aplicado };
+  }
+
+  // ── Punto de venta 98 → Tipo de Factura "X", automático y guardado en Yiqi ──
+  // Cada vez que se actualiza la grilla, los pedidos del PV 98 que figuran como A, B u otro tipo
+  // se pasan a X en Yiqi (mismo guardado que editar la celda a mano, con verificación).
+  // Solo se puede en pedidos "En espera de pago": en los facturados Yiqi ya no deja cambiarlo.
+  const _xIntentados = new Set(); let _xCorriendo = false;
+  async function autoCorregirX() {
+    if (_xCorriendo) return;
+    const pend = rows.filter(r => Number(r.PUVE_ID_PUVE) === _PV98 && String(r.TIFA_ID_TIFA ?? '') !== String(_TIFA_X)
+      && /en espera de pago/i.test(r.DESC_ESTADO || '') && !_xIntentados.has(String(r.ID || r.id)));
+    if (!pend.length) return;
+    _xCorriendo = true; savingN++;
+    let ok = 0; const mal = [];
+    try {
+      for (const r of pend) {
+        const id = r.ID || r.id; _xIntentados.add(String(id));
+        try {
+          const { despues, aplicado } = await guardar(id, 'TIFA_ID_TIFA', _TIFA_X);
+          if (aplicado) { r.TIFA_ID_TIFA = despues.TIFA_ID_TIFA ?? _TIFA_X; ok++; } else mal.push(nro(r));
+        } catch (e) { mal.push(nro(r)); console.warn('[pedidosYiqi] PV 98 → X, pedido', nro(r), e.message); }
+      }
+    } finally { savingN--; _xCorriendo = false; }
+    saveCache(); if (!editing) render();
+    if (ok) toast(`✓ Tipo de Factura pasado a X en Yiqi: ${ok} pedido${ok !== 1 ? 's' : ''} del punto de venta 98`, 'success');
+    if (mal.length) toast(`⚠ No se pudo pasar a X en Yiqi: pedido${mal.length !== 1 ? 's' : ''} ${mal.join(', ')}`, 'warn');
   }
 
   // ── Copiar pedido: misma acción del workflow de Yiqi ("Copiar Pedido" → estado "Copiando Pedido") ──
@@ -13336,7 +13366,7 @@ document.addEventListener('keydown', (e) => {
     const k = prefs.sort, d = prefs.dir, col = COL_DEF[k];
     const esFecha = k === 'AUDI_FECHA_ALTA' || k === 'PEDI_FECHA';
     const ts = v => { const t = new Date(v).getTime(); return isNaN(t) ? 0 : t; };
-    const val = r => col && col.map ? (col.map[r[k]] || '') : esFecha ? ts(r[k] || r.PEDI_FECHA || r.AUDI_FECHA_ALTA)
+    const val = r => col && col.map ? (col.map[k === 'TIFA_ID_TIFA' ? tifaDe(r) : r[k]] || '') : esFecha ? ts(r[k] || r.PEDI_FECHA || r.AUDI_FECHA_ALTA)
       : (k === 'PEDI_NUMERO_SOLO' ? Number(nro(r)) : k === 'PEDI_TOTAL' ? Number(r[k]) || 0 : r[k]);
     // Desempate: N° de pedido, del más nuevo al más viejo
     out.sort((a, b) => { const x = val(a), y = val(b); let c;
@@ -13351,7 +13381,8 @@ document.addEventListener('keydown', (e) => {
     return /en espera de pago/i.test(r.DESC_ESTADO || '');
   }
   function celda(c, r) {
-    const v = r[c.k];
+    const v = c.k === 'TIFA_ID_TIFA' ? tifaDe(r) : r[c.k];
+    if (c.k === 'TIFA_ID_TIFA' && String(v) !== String(r.TIFA_ID_TIFA)) return `<div class="pyq-txt" title="Punto de venta 98: se muestra como X${r.TIFA_ID_TIFA ? ' (en Yiqi figura ' + esc(MAP_TIFA[r.TIFA_ID_TIFA] || r.TIFA_ID_TIFA) + ')' : ''}">X</div>`;
     if (c.k === '_acc') {
       const id = esc(rowId(r));
       if (copiando[rowId(r)]) return '<span class="pyq-mini" style="opacity:.7">⏳ procesando…</span>';
