@@ -15443,7 +15443,7 @@ function openEnvioGCalModal(env) {
       // o cualquier otro transporte externo), va la dirección real que trajo el PDF.
       const dirEl = document.getElementById('gcal-direccion');
       if (dirEl) {
-        if (datos.tipoEntrega === 'sucursal') dirEl.value = 'Sucursal: CABA';
+        if (datos.tipoEntrega === 'sucursal') dirEl.value = (datos.sucursalDireccion && _transporteActual && !/env[ií]os?\s*dentalab/i.test(_transporteActual)) ? 'Sucursal: ' + String(datos.sucursalDireccion).replace(/\s+/g, ' ').replace(/[\s,;.]+$/, '').trim() : 'Sucursal: CABA';
         else if (datos.direccion) dirEl.value = datos.direccion;
       }
 
@@ -16102,7 +16102,7 @@ function openGCalModal(pedido) {
       // transporte), va la dirección real que trajo el PDF.
       const dirEl = backdrop.querySelector('#gcal-direccion');
       if (dirEl) {
-        if (datos.tipoEntrega === 'sucursal') dirEl.value = 'Sucursal: CABA';
+        if (datos.tipoEntrega === 'sucursal') dirEl.value = (datos.sucursalDireccion && _transporteActual && !/env[ií]os?\s*dentalab/i.test(_transporteActual)) ? 'Sucursal: ' + String(datos.sucursalDireccion).replace(/\s+/g, ' ').replace(/[\s,;.]+$/, '').trim() : 'Sucursal: CABA';
         else if (datos.direccion) dirEl.value = datos.direccion;
       }
 
@@ -22130,6 +22130,14 @@ window.edPdfFileSelected = async function(file) {
   }
 };
 
+// Dirección para envíos con transporte (todo lo que NO es "Envíos Dentalab"): si el PDF aclara
+// la sucursal del transporte — ej. "(sucursal: Carlos Monti 175, Frias, SGO. DEL ESTERO)" — va
+// "Sucursal: <esa sucursal>"; si no dice nada, queda "Sucursal CABA" como siempre.
+function _dirSucursalTransporte(datos) {
+  const suc = String((datos && datos.sucursalDireccion) || '').replace(/\s+/g, ' ').replace(/[\s,;.]+$/, '').trim();
+  return suc ? 'Sucursal: ' + suc : 'Sucursal CABA';
+}
+
 function edAplicarDatosPdfAlFormulario(datos, textLines) {
   const g = id => document.getElementById(id);
 
@@ -22156,7 +22164,7 @@ function edAplicarDatosPdfAlFormulario(datos, textLines) {
       // a mano antes de soltar el archivo, o el de un envío existente que se está editando).
       const _transporteActual = (tEl?.value || '').trim();
       const _esEnviosDentalab = !_transporteActual || /envíos?\s*dentalab/i.test(_transporteActual);
-      el.value = _esEnviosDentalab ? datos.direccion : 'Sucursal CABA';
+      el.value = _esEnviosDentalab ? datos.direccion : _dirSucursalTransporte(datos);
       el.dataset.userEdited = '1';
     }
   }
@@ -24406,9 +24414,9 @@ async function edEjecutarImportGCal(silencioso = false, _desdeOverride = null, _
             // misma información dos veces.
           } else {
             // Todos los transportes menos "Envíos Dentalab" van con "Sucursal CABA" en la
-            // dirección, siempre — pisa cualquier dirección específica que se haya detectado
-            // antes (del título o del PDF), no solo cuando queda vacía.
-            direccionGcal = 'Sucursal CABA';
+            // dirección — o "Sucursal: <sucursal>" si el PDF aclara a qué sucursal del
+            // transporte va. Pisa cualquier dirección detectada antes (del título o del PDF).
+            direccionGcal = _dirSucursalTransporte(datosPdf);
           }
           // Cliente y N° de pedido: solo completan si el título no trajo nada (no pisan
           // un dato ya detectado, que suele ser más específico que el del PDF).
