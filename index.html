@@ -583,6 +583,8 @@
      ahí el botón se ve siempre (en celular no hay hover para revelarlo). */
   .ci-precio-col-hover-btn{ opacity:0; pointer-events:none; transition:opacity .12s; }
   .ci-precio-col-hover:hover .ci-precio-col-hover-btn{ opacity:1; pointer-events:auto; }
+  /* También al pasar el mouse por cualquier parte del producto (nombre, foto, cantidad), no solo por el precio */
+  div:has(> .ci-precio-col-hover):hover .ci-precio-col-hover-btn{ opacity:1; pointer-events:auto; }
   .ci-precio-col-hover .ci-precio-col-hover-btn:focus-within{ opacity:1; pointer-events:auto; }
   /* Cantidad bien visible en el pedido: etiqueta "4 unidades" */
   .cant-pill{ display:inline-block; background:#e6f1fb; color:#0c447c; font-weight:800; font-size:13.5px; border-radius:6px; padding:2px 9px; margin-right:6px; vertical-align:baseline; }
