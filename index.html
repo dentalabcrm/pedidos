@@ -27393,6 +27393,13 @@ function _edMarcarFiltrosActivos(){
   .inv-tabla-sec tr.inv-v-rojo td:nth-child(4), .inv-tabla-sec tr.inv-v-rojo td:nth-child(5){ color:#9c0006; font-weight:800; }
   .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ color:#9a3412; font-weight:800; }
   .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ color:#854d0e; font-weight:800; }
+  /* Al tocar / mantener apretado (o con el mouse encima) el renglón sigue con su color, un poco más fuerte */
+  .inv-tabla-sec tr.inv-v-rojo[data-sku]:hover td, .inv-tabla-sec tr.inv-v-rojo.kb td{ background:#fecdd3; }
+  .inv-tabla-sec tr.inv-v-naranja[data-sku]:hover td, .inv-tabla-sec tr.inv-v-naranja.kb td{ background:#fbd0a8; }
+  .inv-tabla-sec tr.inv-v-amarillo[data-sku]:hover td, .inv-tabla-sec tr.inv-v-amarillo.kb td{ background:#fde98a; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo[data-sku]:hover td, html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo.kb td{ background:#55242e; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja[data-sku]:hover td, html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja.kb td{ background:#573313; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo[data-sku]:hover td, html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo.kb td{ background:#4d4414; }
   .inv-fila.inv-v-rojo{ background:#ffe4e6; } .inv-fila.inv-v-naranja{ background:#fde3cc; } .inv-fila.inv-v-amarillo{ background:#fff4c2; }
   .inv-ficha-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:0; }
   html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td, html[data-theme="dark"] .inv-fila.inv-v-rojo{ background:#3f1d24; }
