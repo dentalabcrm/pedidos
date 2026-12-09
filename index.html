@@ -27386,6 +27386,21 @@ function _edMarcarFiltrosActivos(){
   .inv-lbl{ font-size:11.5px; font-weight:800; color:var(--text3); margin-top:10px; display:block; letter-spacing:.3px; }
   .inv-in{ width:100%; border:1px solid var(--border); border-radius:10px; padding:9px 11px; font-size:14px; background:var(--panel); color:var(--text); font-family:inherit; }
   .inv-aviso{ background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:10px; }
+  /* Colores por vencimiento (como en el Excel): rojo vencido/roto/discontinuado · naranja antes de Marzo · amarillo Abril a Junio */
+  .inv-tabla-sec tr.inv-v-rojo td{ background:#ffe4e6; }
+  .inv-tabla-sec tr.inv-v-naranja td{ background:#fde3cc; }
+  .inv-tabla-sec tr.inv-v-amarillo td{ background:#fff4c2; }
+  .inv-tabla-sec tr.inv-v-rojo td:nth-child(4), .inv-tabla-sec tr.inv-v-rojo td:nth-child(5){ color:#9c0006; font-weight:800; }
+  .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ color:#9a3412; font-weight:800; }
+  .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ color:#854d0e; font-weight:800; }
+  .inv-fila.inv-v-rojo{ background:#ffe4e6; } .inv-fila.inv-v-naranja{ background:#fde3cc; } .inv-fila.inv-v-amarillo{ background:#fff4c2; }
+  .inv-ficha-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:0; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td, html[data-theme="dark"] .inv-fila.inv-v-rojo{ background:#3f1d24; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja td, html[data-theme="dark"] .inv-fila.inv-v-naranja{ background:#40260f; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo td, html[data-theme="dark"] .inv-fila.inv-v-amarillo{ background:#3a3210; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td:nth-child(4), html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td:nth-child(5){ color:#fda4af; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ color:#fdba74; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ color:#fde047; }
   /* Repartir por vencimiento */
   .inv-rep-link{ background:none; border:none; color:#0284c7; font-weight:700; font-size:12.5px; cursor:pointer; padding:6px 0; text-align:left; font-family:inherit; }
   .inv-rep-link:hover{ text-decoration:underline; }
@@ -27598,7 +27613,7 @@ _invTemaBoton();
       <tr><th style="width:56px">Foto</th><th>SKU</th><th>Producto</th><th>Vencimiento</th><th>Obs.</th><th>Quién · hora</th><th class="num">Total</th><th></th></tr>
       ${L.map(c => {
         const it = catalogoBySku.get(c.sku);
-        return `<tr data-sku="${esc(c.sku)}" onclick="if(!event.target.closest('button'))_inv.ficha(this.dataset.sku)" style="cursor:pointer;">
+        return `<tr data-sku="${esc(c.sku)}" class="${colorConteo(c) ? 'inv-v-' + colorConteo(c) : ''}" onclick="if(!event.target.closest('button'))_inv.ficha(this.dataset.sku)" style="cursor:pointer;">
           <td>${it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;display:block;">` : `<span style="font-size:22px;">🦷</span>`}</td>
           <td style="white-space:nowrap;font-family:'DM Mono',monospace;font-weight:700;color:#0284c7;">${esc(c.sku)}${c.manual ? ' <small style="color:var(--text3);font-family:inherit;">manual</small>' : ''}</td>
           <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
@@ -27612,7 +27627,7 @@ _invTemaBoton();
   }
   function filaConteo(c, conFoto){
     const it = catalogoBySku.get(c.sku);
-    return `<div class="inv-fila">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
+    return `<div class="inv-fila${colorConteo(c) ? ' inv-v-' + colorConteo(c) : ''}">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
       <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? ' · <b style="color:#059669">ajustes ' + c.sumas.map(x => esc(ajusteTxt(x, c.ts))).join(', ') + '</b>' : ''}</small></div>
       <span class="c">${esc(c.cant)}</span>
       <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
@@ -27694,6 +27709,7 @@ _invTemaBoton();
     window.scrollTo(0, 0);
   }, 120));
   const CHIPS = ['Discontinuado', 'Roto', 'Vencido', 'Sin etiqueta', 'Muestra'];
+  const puntoVenc = v => /antes de marzo/i.test(v) ? '<span class="inv-ficha-dot" style="background:#f97316"></span>' : /abril a junio/i.test(v) ? '<span class="inv-ficha-dot" style="background:#eab308"></span>' : '';
   function abrirFicha(opt){
     // opt: { sku, id (editar), manual }
     document.getElementById('inv-ficha-bd')?.remove();
@@ -27733,11 +27749,11 @@ _invTemaBoton();
       ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0} · sin cantidad solo se guarda el vencimiento / las observaciones${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(del lote elegido)</small>` : ''}</div>` : ''}
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
       <input type="hidden" id="inv-f-venc" value="${esc((base && base.venc) || 'No corresponde')}">
-      <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${((base && base.venc) || 'No corresponde') === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>
+      <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${((base && base.venc) || 'No corresponde') === v ? 'on' : ''}">${puntoVenc(v)}${esc(v)}</button>`).join('')}</div>
       ${!ed ? `<div id="inv-rep-wrap" style="${dest ? 'display:none;' : ''}">
         <button type="button" id="inv-rep-btn" data-nav class="inv-rep-link" onclick="_inv.reparto(true)">➗ ¿Hay de distintos vencimientos? Repartir la cantidad</button>
         <div id="inv-rep" style="display:none;">
-          ${VENC_OPC.map(v => `<div class="inv-rep-fila"><span>${esc(v)}</span><input data-nav data-rep="${esc(v)}" type="number" min="0" inputmode="numeric" autocomplete="off" placeholder="0" oninput="_inv.repCuenta()" onkeydown="_inv.repTecla(event,this)"></div>`).join('')}
+          ${VENC_OPC.map(v => `<div class="inv-rep-fila"><span>${puntoVenc(v)}${esc(v)}</span><input data-nav data-rep="${esc(v)}" type="number" min="0" inputmode="numeric" autocomplete="off" placeholder="0" oninput="_inv.repCuenta()" onkeydown="_inv.repTecla(event,this)"></div>`).join('')}
           <div id="inv-rep-est"></div>
           <button type="button" data-nav class="inv-rep-link" onclick="_inv.reparto(false)">✕ No repartir (todo con un solo vencimiento)</button>
         </div></div>` : ''}
@@ -28003,14 +28019,17 @@ _invTemaBoton();
   // Renglones con problema (Vencido / Roto / Discontinuado en observaciones) van en rojo: fondo rojo
   // claro y letra roja oscura. Se agregan esos estilos a los de la planilla original.
   const esProblema = c => /vencid|\brot[oa]s?\b|discontinu/i.test(String(c.obs || '') + ' ' + String(c.venc || ''));
-  // "Vencimiento antes de Marzo" (vence pronto): renglón en amarillo. Si además es un problema, gana el rojo.
+  // Colores por vencimiento (iguales en el Excel y en la pantalla del Inventario):
+  // rojo = vencido / roto / discontinuado · naranja = vence antes de Marzo · amarillo = vence Abril a Junio
   const esVencePronto = c => /antes de marzo/i.test(String(c.venc || ''));
-  const ROJO = {}, AMARILLO = {}; let ST_STOCK_ENC = 5;
+  const esVenceAbrilJunio = c => /abril a junio/i.test(String(c.venc || ''));
+  const colorConteo = c => !c ? '' : esProblema(c) ? 'rojo' : esVencePronto(c) ? 'naranja' : esVenceAbrilJunio(c) ? 'amarillo' : '';
+  const ROJO = {}, AMARILLO = {}, NARANJA = {}; let ST_STOCK_ENC = 5;
   const XL_STYLES_FINAL = (() => {
     let st = XL_STYLES;
     const nFont = +st.match(/<fonts count="(\d+)"/)[1], nFill = +st.match(/<fills count="(\d+)"/)[1], nXf = +st.match(/<cellXfs count="(\d+)"/)[1];
-    st = st.replace(/<fonts count="\d+"([^>]*)>([\s\S]*?)<\/fonts>/, (m, a, b) => `<fonts count="${nFont + 2}"${a}>${b}<font><b/><color rgb="FF9C0006"/><name val="Arial"/><scheme val="minor"/></font><font><b/><color rgb="FF9C5700"/><name val="Arial"/><scheme val="minor"/></font></fonts>`);
-    st = st.replace(/<fills count="\d+"([^>]*)>([\s\S]*?)<\/fills>/, (m, a, b) => `<fills count="${nFill + 2}"${a}>${b}<fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor rgb="FFFFC7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/><bgColor rgb="FFFFEB9C"/></patternFill></fill></fills>`);
+    st = st.replace(/<fonts count="\d+"([^>]*)>([\s\S]*?)<\/fonts>/, (m, a, b) => `<fonts count="${nFont + 3}"${a}>${b}<font><b/><color rgb="FF9C0006"/><name val="Arial"/><scheme val="minor"/></font><font><b/><color rgb="FF9C5700"/><name val="Arial"/><scheme val="minor"/></font><font><b/><color rgb="FF9A3412"/><name val="Arial"/><scheme val="minor"/></font></fonts>`);
+    st = st.replace(/<fills count="\d+"([^>]*)>([\s\S]*?)<\/fills>/, (m, a, b) => `<fills count="${nFill + 3}"${a}>${b}<fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor rgb="FFFFC7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/><bgColor rgb="FFFFEB9C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFAD0A8"/><bgColor rgb="FFFAD0A8"/></patternFill></fill></fills>`);
     const bloque = st.match(/<cellXfs count="\d+"[^>]*>([\s\S]*?)<\/cellXfs>/)[1];
     const xfs = bloque.match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g);
     // Stock centrado (antes quedaba a la derecha, pegado al Vencimiento)
@@ -28026,6 +28045,8 @@ _invTemaBoton();
     [11, 8, 12, 13, 16, 15].forEach(k => {
       AMARILLO[k] = nXf + nuevos.length;
       nuevos.push(xfs[k].replace(/fillId="\d+"/, `fillId="${nFill + 1}"`).replace(/fontId="\d+"/, `fontId="${nFont + 1}"`).replace('<xf ', '<xf applyFill="1" '));
+      NARANJA[k] = nXf + nuevos.length;
+      nuevos.push(xfs[k].replace(/fillId="\d+"/, `fillId="${nFill + 2}"`).replace(/fontId="\d+"/, `fontId="${nFont + 2}"`).replace('<xf ', '<xf applyFill="1" '));
     });
     ST_STOCK_ENC = nXf + nuevos.length; nuevos.push(centrar(xfs[5])); // encabezado "Stock" centrado
     st = st.replace(/<cellXfs count="\d+"([^>]*)>([\s\S]*?)<\/cellXfs>/, (m, a, b) => `<cellXfs count="${nXf + nuevos.length}"${a}>${b}${nuevos.join('')}</cellXfs>`);
@@ -28049,7 +28070,7 @@ _invTemaBoton();
     for (let r = 7; r <= fin; r++) {
       const c = R[r - 7];
       const desc = c ? (c.desc || (catalogoBySku.get(c.sku) || {}).n || '') : '';
-      const st = k => (c && esProblema(c)) ? ROJO[k] : (c && esVencePronto(c)) ? AMARILLO[k] : k; // vencidos / rotos / discontinuados: rojo · vence antes de marzo: amarillo
+      const st = k => { const col = colorConteo(c); return col === 'rojo' ? ROJO[k] : col === 'naranja' ? NARANJA[k] : col === 'amarillo' ? AMARILLO[k] : k; }; // rojo: vencido/roto/discontinuado · naranja: antes de Marzo · amarillo: Abril a Junio
       x += `<row r="${r}" ht="22.5" customHeight="1">`
         + (c ? cel('A' + r, st(11), skuVal(c.sku)) : cel('A' + r, 11)) // SKU alineado a la izquierda (numéricos y con letras parejos)
         + cel('B' + r, st(8), desc) // texto fijo (ya no depende de la hoja SKU)
