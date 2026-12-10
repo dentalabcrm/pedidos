@@ -27663,7 +27663,7 @@ _invTemaBoton();
       <tr><th style="width:56px">Foto</th><th>SKU</th><th>Producto</th><th>Vencimiento</th><th>Obs.</th><th>Quién · hora</th><th class="num">Total</th><th></th></tr>
       ${L.map(c => {
         const it = catalogoBySku.get(c.sku);
-        return `<tr data-sku="${esc(c.sku)}" class="${clasesColor(c)}" onclick="if(!event.target.closest('button'))_inv.ficha(this.dataset.sku)" style="cursor:pointer;">
+        return `<tr data-sku="${esc(c.sku)}" data-id="${esc(c.id)}" class="${clasesColor(c)}" onclick="if(!event.target.closest('button'))_inv.ficha(this.dataset.sku, this.dataset.id)" style="cursor:pointer;">
           <td>${it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;display:block;">` : `<span style="font-size:22px;">🦷</span>`}</td>
           <td style="white-space:nowrap;font-family:'DM Mono',monospace;font-weight:700;color:#0284c7;">${esc(c.sku)}${c.manual ? ' <small style="color:var(--text3);font-family:inherit;">manual</small>' : ''}</td>
           <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
@@ -27770,7 +27770,8 @@ _invTemaBoton();
     const previos = !opt.id && sku ? delSector(sku).sort((a, b) => (b.ts || 0) - (a.ts || 0)) : [];
     // Si ya está contado en este sector: por defecto lo que encontrás se SUMA al renglón ya cargado
     // (el más reciente). También se puede cargar como otro renglón aparte (otro lote / otro vencimiento).
-    const dest = previos[0] || null;
+    // Si tocaste un renglón puntual de la tabla, ese es el lote elegido (con su vencimiento); si no, el más reciente
+    const dest = (opt.lote && previos.find(c => c.id === opt.lote)) || previos[0] || null;
     const totPrev = previos.reduce((a, c) => a + (Number(c.cant) || 0), 0);
     const base = ed || dest; // de dónde salen vencimiento y observaciones ya elegidos
     const bd = document.createElement('div'); bd.id = 'inv-ficha-bd'; S._modoPrev = 'sumar';
@@ -28703,7 +28704,7 @@ _invTemaBoton();
     },
     nuevoInv(){ const n = prompt('Nombre del inventario NUEVO. Pasa a ser el que usan todos los dispositivos (los anteriores quedan guardados):', 'Inventario ' + new Date().getFullYear()); if (n && n.trim()) crearInv(n.trim()); },
     panelSectores, cerrarSectores, usarSector, crearSector, renombrarSector, confirmarRenombre, borrarSector,
-    ficha(sku){ abrirFicha({ sku }); },
+    ficha(sku, lote){ abrirFicha({ sku, lote }); }, // lote: el renglón que tocaste en la tabla (viene elegido)
     manual(){ if (!S.sector) { aviso('Elegí el sector primero', 'warn'); return; } abrirFicha({ manual: true }); },
     editar(id){ abrirFicha({ id }); },
     borrar(id){ const c = S.conteos[id]; if (!c) return; if (!confirm(`¿Borrar ${c.cant} × ${c.desc || c.sku} del sector ${c.sector}?`)) return; db.ref(`${RAIZ}/${S.inv}/conteos/${id}`).remove().catch(fallo); },
@@ -28718,7 +28719,7 @@ _invTemaBoton();
         if (!filas.length) return;
         e.preventDefault();
         let i = filas.findIndex(f => f.classList.contains('kb'));
-        if (e.key === 'Enter') { const f = filas[i >= 0 ? i : 0]; if (f) abrirFicha({ sku: f.dataset.sku }); return; }
+        if (e.key === 'Enter') { const f = filas[i >= 0 ? i : 0]; if (f) abrirFicha({ sku: f.dataset.sku, lote: f.dataset.id }); return; }
         i = e.key === 'ArrowDown' ? Math.min(filas.length - 1, i + 1) : i - 1;
         filas.forEach((f, n) => f.classList.toggle('kb', n === i));
         if (i >= 0) filas[i].scrollIntoView({ block: 'nearest' });
