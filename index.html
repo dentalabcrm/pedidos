@@ -17900,7 +17900,39 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
 
   const nuevoId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const leerLS = () => { try { const j = JSON.parse(localStorage.getItem(LS_COTIZ) || 'null'); return (j && Array.isArray(j.lista) && j.lista.length) ? j : null; } catch (e) { return null; } };
-  const guardarLS = () => { try { if (_st) localStorage.setItem(LS_COTIZ, JSON.stringify(_st)); } catch (e) {} };
+  // Presupuestos cerrados ("lápidas"): si el catálogo está abierto en varias pestañas del navegador, una
+  // pestaña vieja no puede volver a guardar un presupuesto que ya se cerró en otra.
+  const LS_CERR = 'dentalab_cotizaciones_cerradas_v1';
+  const leerCerr = () => { try { return JSON.parse(localStorage.getItem(LS_CERR) || '{}') || {}; } catch (e) { return {}; } };
+  const marcarCerrada = id => { try { const c = leerCerr(), lim = Date.now() - 30 * 864e5; Object.keys(c).forEach(k => { if (c[k] < lim) delete c[k]; }); c[id] = Date.now(); localStorage.setItem(LS_CERR, JSON.stringify(c)); } catch (e) {} };
+  // Saca de la lista local los presupuestos cerrados en otra pestaña. Devuelve true si se sacó la activa.
+  function purgarCerradas(){
+    if (!_st) return false;
+    const c = leerCerr(); const antes = _st.lista.length, activa = _st.activa;
+    _st.lista = _st.lista.filter(t => !c[t.id]);
+    if (_st.lista.length === antes) return false;
+    Object.keys(_mem).forEach(k => { if (c[k]) delete _mem[k]; });
+    if (!_st.lista.length) { // sin presupuestos: se toman los de la otra pestaña (si no, uno vacío)
+      const otro = leerLS(), vivos = otro ? otro.lista.filter(t => !c[t.id]) : [];
+      if (vivos.length) _st.lista = vivos.slice(); else _st.lista.push({ id: nuevoId(), yiqi: '', snap: { carrito: [], lista: listaActiva } });
+    }
+    if (!_st.lista.some(t => t.id === activa)) { _st.activa = _st.lista[0].id; return true; }
+    return false;
+  }
+  // Al guardar se respetan también los presupuestos nuevos que se abrieron en otra pestaña
+  const guardarLS = () => { try {
+    if (!_st) return;
+    purgarCerradas();
+    mezclarOtra();
+    localStorage.setItem(LS_COTIZ, JSON.stringify(_st));
+  } catch (e) {} };
+  // Lo guardado por otra pestaña del navegador manda para todos los presupuestos menos el que esta tiene abierto
+  // (así una pestaña vieja no pisa lo que se cargó en otra) y se suman los que abrió la otra
+  function mezclarOtra(){
+    const otro = leerLS(), c = leerCerr(); if (!otro) return;
+    _st.lista = _st.lista.map(t => t.id === _st.activa ? t : (otro.lista.find(x => x.id === t.id) || t));
+    otro.lista.forEach(t => { if (!c[t.id] && !_st.lista.some(x => x.id === t.id)) _st.lista.push(t); });
+  }
   const tab = id => _st && _st.lista.find(t => t.id === id);
 
   function capturar(){
@@ -17962,6 +17994,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     if (typeof catalogoBySku === 'undefined' || !catalogoBySku.size) return; // esperar a que cargue el catálogo
     _iniciado = true;
     _st = leerLS();
+    if (_st) { const c = leerCerr(); _st.lista = _st.lista.filter(t => !c[t.id]); if (!_st.lista.length) _st = null; else if (!_st.lista.some(t => t.id === _st.activa)) _st.activa = _st.lista[0].id; }
     if (!_st) { const id = nuevoId(); _st = { activa: id, lista: [{ id, yiqi: '', snap: capturar() }] }; guardarLS(); return; }
     // Al abrir: el carrito ya lo restauró el catálogo; se recupera el resto (cliente, condiciones, envío…)
     const t = tab(_st.activa) || _st.lista[0]; _st.activa = t.id;
@@ -18027,6 +18060,7 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     const i = _st.lista.indexOf(t), c = cant(t);
     if (c && !confirm(`¿Cerrar "${nombre(t, i)}"? Se borran sus ${c} producto${c !== 1 ? 's' : ''}.`)) return;
     delete _mem[id];
+    marcarCerrada(id); // que ninguna otra pestaña del navegador lo vuelva a guardar
     _st.lista.splice(i, 1);
     if (!_st.lista.length) { const nid = nuevoId(); _st.lista.push({ id: nid, yiqi: '', snap: { carrito: [], lista: listaActiva } }); }
     if (_st.activa === id) {
@@ -18061,6 +18095,15 @@ let __depOk = false; const __t = setInterval(() => { try { if (!__depOk && windo
     return r;
   };
   window.addEventListener('beforeunload', () => { try { guardarActiva(); } catch (e) {} });
+  // Otra pestaña del navegador cerró o abrió un presupuesto: esta se pone al día
+  window.addEventListener('storage', e => {
+    if (!_st || e.key !== LS_COTIZ) return; // (la lápida se escribe antes; acá ya está)
+    try {
+      mezclarOtra();
+      if (purgarCerradas()) { const t = tab(_st.activa); aplicar(t.snap, _mem[t.id]); refrescar(); }
+      else { pintar(); try { if (document.getElementById('pedido-full-backdrop')) abrirVistaCompletaPedido(true); } catch (err) {} }
+    } catch (err) {}
+  });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { guardarActiva(); } catch (e) {} } });
   // Lo que se escribe en Cliente / CUIT / Condiciones también actualiza el nombre de la pestaña
   document.addEventListener('input', e => {
