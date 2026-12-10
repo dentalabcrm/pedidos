@@ -27839,7 +27839,7 @@ _invTemaBoton();
     // Tab: pasar al buscador de "lo ya contado" (si está a la vista)
     if (k === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) { const f = $('inv-cfil'); if (f) { e.preventDefault(); f.focus(); f.select(); return; } }
     const filaSel = document.querySelector('#inv-res .inv-tabla-sec tr.kb');
-    if (k === 'Enter' && filaSel && !inp.value.trim()) { e.preventDefault(); abrirFicha({ sku: filaSel.dataset.sku }); return; }
+    if (k === 'Enter' && filaSel && !inp.value.trim()) { e.preventDefault(); abrirFicha({ sku: filaSel.dataset.sku, lote: filaSel.dataset.id }); return; }
     if (k === 'Enter') { e.preventDefault(); clearTimeout(S._tq); if (inp.value !== S.q || !cards.length) { S.q = inp.value; pintarResultados(); } const cs = [...document.querySelectorAll('#inv-res .inv-card')]; const c = cs[S.sel >= 0 ? S.sel : 0]; if (c) c.click(); return; }
     if (!cards.length) {
       // Sin búsqueda: ↑↓ recorren la lista de lo contado en el sector y Enter abre la ficha
