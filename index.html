@@ -27839,7 +27839,7 @@ _invTemaBoton();
       <div class="inv-ficha-pie">
         <button class="inv-btn" style="flex:1;padding:12px;" onclick="_inv.cerrarFicha()">Cancelar</button>
         <button class="inv-btn ok" style="flex:2;padding:12px;font-size:15px;" onclick="_inv.guardar()">✓ Guardar</button>
-      </div><div class="inv-teclas">↑ ↓ moverse · ← → recorrer opciones · Enter elegir opción · Enter en Cantidad o en el texto: guardar · Ctrl+Enter guardar · Esc cancelar</div></div>`;
+      </div><div class="inv-teclas">Flechas: moverse entre opciones y campos · Tab / Shift+Tab: sección siguiente / anterior · Enter elegir opción · Enter en Cantidad o en el texto: guardar · Ctrl+Enter guardar · Esc cancelar</div></div>`;
     document.body.appendChild(bd);
     // En el celular, tocar afuera NO cierra (con el teclado abierto la pantalla se corre y un toque
     // que iba a Guardar caía afuera y se perdía lo cargado). Se cierra con Cancelar.
@@ -27892,12 +27892,33 @@ _invTemaBoton();
     if (i >= 0) cards[i].scrollIntoView({ block: 'nearest' });
   }
   // Ficha: ↑↓ entre los campos, ←→ entre las opciones (vencimiento se elige directo), Espacio marca, Enter guarda.
+  const chipsVis = row => [...row.querySelectorAll('button')].filter(b => b.offsetParent !== null); // solo las opciones que se ven
+  const marcarChip = (row, b) => { if (!b) return null; row.querySelectorAll('button').forEach(x => x.classList.toggle('kb', x === b)); b.scrollIntoView({ block: 'nearest' }); return b; };
+  // Opción de arriba / abajo dentro del mismo grupo (las opciones ocupan varias líneas): la más cercana en la línea vecina
+  function chipVecino(row, abajo){
+    const bs = chipsVis(row); if (!bs.length) return null;
+    const cur = bs.find(b => b.classList.contains('kb')) || bs.find(b => b.classList.contains('on')) || bs[0];
+    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2;
+    const cands = bs.filter(b => { const q = b.getBoundingClientRect(); return abajo ? q.top >= r.bottom - 2 : q.bottom <= r.top + 2; });
+    if (!cands.length) return null;
+    const tops = cands.map(b => b.getBoundingClientRect().top);
+    const y = abajo ? Math.min(...tops) : Math.max(...tops);
+    let mejor = null, dm = Infinity;
+    cands.forEach(b => { const q = b.getBoundingClientRect(); if (Math.abs(q.top - y) > 4) return; const d = Math.abs(q.left + q.width / 2 - cx); if (d < dm) { dm = d; mejor = b; } });
+    return mejor;
+  }
+  // Paso lineal (anterior / siguiente) sin salirse del grupo: null si ya está en la punta
+  function chipPaso(row, d){
+    const bs = chipsVis(row); if (!bs.length) return null;
+    let i = bs.findIndex(b => b.classList.contains('kb')); if (i < 0) i = bs.findIndex(b => b.classList.contains('on'));
+    const j = i + d; return j >= 0 && j < bs.length ? bs[j] : null;
+  }
   function kbChip(row, d){
-    const bs = [...row.querySelectorAll('button')]; if (!bs.length) return null;
+    const bs = chipsVis(row); if (!bs.length) return null;
     let i = bs.findIndex(b => b.classList.contains('kb'));
     if (i < 0) { i = bs.findIndex(b => b.classList.contains('on')); if (i < 0 && d > 0) i = -1; if (i < 0 && d < 0) i = bs.length; }
     if (d) i = Math.max(0, Math.min(bs.length - 1, i + d)); else if (i < 0 || i >= bs.length) i = 0;
-    bs.forEach((b, n) => b.classList.toggle('kb', n === i));
+    row.querySelectorAll('button').forEach(b => b.classList.toggle('kb', b === bs[i]));
     return bs[i];
   }
   function teclaFicha(e){
@@ -27921,6 +27942,27 @@ _invTemaBoton();
       if (fila.classList.contains('inv-venc')) { const i = filas.indexOf(fila), sig = filas[i + 1]; if (sig) { sig.focus(); if (sig.classList.contains('inv-chips')) kbChip(sig, 0); } }
       return;
     }
+    // Tab / Shift+Tab: de una sección a la otra (las cantidades del reparto cuentan como una sola sección)
+    if (k === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && filas.length) {
+      e.preventDefault();
+      const sec = f => f && f.hasAttribute('data-rep') ? 'rep' : f;
+      const d = e.shiftKey ? -1 : 1, cur = sec(fila);
+      let j = filas.indexOf(fila);
+      if (j < 0) j = d > 0 ? -1 : filas.length;
+      do { j += d; } while (j >= 0 && j < filas.length && cur === 'rep' && sec(filas[j]) === 'rep');
+      j = (j + filas.length) % filas.length;
+      if (sec(filas[j]) === 'rep') j = filas.findIndex(f => sec(f) === 'rep'); // a la primera cantidad del reparto
+      const f = filas[j]; f.focus(); if (f.select) f.select();
+      if (f.classList.contains('inv-chips')) kbChip(f, 0);
+      return;
+    }
+    // Opciones (¿Qué querés hacer? · Vencimiento · Observaciones): las 4 flechas se mueven entre ellas;
+    // ¿Qué lote?: ↑ ↓ de un lote al otro. Al pasarse del borde, se va al campo de arriba / abajo.
+    if (enChips && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); marcarChip(fila, kbChip(fila, k === 'ArrowRight' ? 1 : -1)); return; }
+    if (enChips && (k === 'ArrowUp' || k === 'ArrowDown')) {
+      const b = fila.classList.contains('inv-lote') ? chipPaso(fila, k === 'ArrowDown' ? 1 : -1) : chipVecino(fila, k === 'ArrowDown');
+      if (b) { e.preventDefault(); marcarChip(fila, b); return; }
+    }
     // Enter sobre un botón (ej. "¿Hay de distintos vencimientos?", Cancelar): lo aprieta. Se hace a mano porque
     // otros atajos de la página (p. ej. con el mouse sobre una tarjeta de atrás) cancelaban el Enter del navegador.
     if (k === 'Enter') { e.preventDefault(); if (act && act.tagName === 'BUTTON' && !enChips) { e.stopPropagation(); act.click(); return; } guardar(); return; }
@@ -27932,11 +27974,6 @@ _invTemaBoton();
       return;
     }
     if (!fila || !fila.classList.contains('inv-chips')) return;
-    if (k === 'ArrowLeft' || k === 'ArrowRight') {
-      e.preventDefault();
-      kbChip(fila, k === 'ArrowRight' ? 1 : -1);
-      return;
-    }
     if (k === ' ') { e.preventDefault(); const b = fila.querySelector('button.kb') || kbChip(fila, 0); if (b) b.click(); }
   }
   function cerrarFicha(){ const habia = document.getElementById('inv-ficha-bd'); if (!habia) return; habia.remove(); const q = $('inv-q'); if (q) { q.focus(); q.select(); } }
