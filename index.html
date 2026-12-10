@@ -27441,6 +27441,18 @@ function _edMarcarFiltrosActivos(){
   html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ background:#40260f !important; color:#fdba74; }
   html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ background:#3a3210 !important; color:#fde047; }
   html[data-theme="dark"] .inv-tabla-sec tr.inv-v-verde td:nth-child(4){ background:#12301f !important; color:#86efac; }
+  /* Panel de carga: vencimiento fijo del lote y resumen de lo que se va a guardar */
+  .inv-fijo{ margin-top:10px; padding:8px 10px; border:1px dashed var(--border); border-radius:10px; font-size:13px; color:var(--text2); }
+  .inv-fijo a{ color:#0284c7; font-weight:700; }
+  .inv-resumen{ margin-top:12px; padding:9px 12px; border-radius:10px; font-size:13.5px; line-height:1.4; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+  .inv-resumen.gris{ background:var(--panel2, #f1f5f9); color:var(--text3); border-color:var(--border); }
+  .inv-resumen.quitar{ background:#fef2f2; color:#991b1b; border-color:#fecaca; }
+  .inv-resumen.mal{ background:#fee2e2; color:#991b1b; border-color:#fca5a5; font-weight:700; }
+  .inv-resumen.corr{ background:#eff6ff; color:#1e3a8a; border-color:#bfdbfe; }
+  html[data-theme="dark"] .inv-resumen{ background:#0f2e25; color:#6ee7b7; border-color:#1f6b50; }
+  html[data-theme="dark"] .inv-resumen.gris{ background:transparent; color:#94a3b8; border-color:#334155; }
+  html[data-theme="dark"] .inv-resumen.quitar, html[data-theme="dark"] .inv-resumen.mal{ background:#3f1d24; color:#fda4af; border-color:#7f1d1d; }
+  html[data-theme="dark"] .inv-resumen.corr{ background:#172554; color:#bfdbfe; border-color:#1e40af; }
   /* Repartir por vencimiento */
   .inv-rep-link{ background:none; border:none; color:#0284c7; font-weight:700; font-size:12.5px; cursor:pointer; padding:6px 0; text-align:left; font-family:inherit; }
   .inv-rep-link:hover{ text-decoration:underline; }
@@ -27786,18 +27798,23 @@ _invTemaBoton();
       ${dest ? `<div class="inv-aviso" style="margin-top:8px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
           Ya contado en este sector: <b style="font-size:16px;">${totPrev}</b>
           <small>(${previos.map(c => `${esc(c.cant)}${c.venc ? ' · ' + esc(c.venc) : ''}${c.quien ? ' · ' + esc(c.quien) : ''} ${hora(c.ts)}`).join(' + ')})</small>
-          <div class="inv-chips inv-modo" data-nav tabindex="0" style="margin:8px 0 0;">
-            <button type="button" id="inv-modo-sumar" class="on" onclick="_inv.modo('sumar')">➕ Sumar a lo ya contado</button>
-            <button type="button" id="inv-modo-quitar" onclick="_inv.modo('quitar')">➖ Quitar (me equivoqué)</button>
-            <button type="button" id="inv-modo-aparte" onclick="_inv.modo('aparte')">Otro lote aparte</button>
+          <div style="margin-top:10px;font-size:11.5px;font-weight:800;letter-spacing:.3px;">¿QUÉ QUERÉS HACER?</div>
+          <div class="inv-chips inv-modo" data-nav tabindex="0" style="margin:6px 0 0;">
+            <button type="button" id="inv-modo-sumar" class="on" onclick="_inv.modo('sumar')" title="Encontraste más unidades del mismo lote (mismo vencimiento)">➕ Sumar a un lote</button>
+            <button type="button" id="inv-modo-quitar" onclick="_inv.modo('quitar')" title="Contaste de más en un lote">➖ Quitar de un lote</button>
+            <button type="button" id="inv-modo-aparte" onclick="_inv.modo('aparte')" title="Unidades con OTRO vencimiento: van en un renglón nuevo">🆕 Lote nuevo (otro vencimiento)</button>
+            <button type="button" id="inv-modo-corregir" onclick="_inv.modo('corregir')" title="Cambiar el total, el vencimiento o las observaciones de un lote, o repartirlo">✏️ Corregir un lote</button>
           </div>
-          ${previos.length > 1 ? `<div id="inv-lote-wrap"><div style="margin-top:10px;font-size:11.5px;font-weight:800;letter-spacing:.3px;">¿A QUÉ LOTE? (cada uno con su vencimiento / observación)</div>
+          ${previos.length > 1 ? `<div id="inv-lote-wrap"><div style="margin-top:10px;font-size:11.5px;font-weight:800;letter-spacing:.3px;">¿QUÉ LOTE? (cada uno con su vencimiento / observación)</div>
           <div class="inv-chips inv-lote" data-nav tabindex="0" style="margin:6px 0 0;">${previos.map(c => `<button type="button" data-id="${esc(c.id)}" class="${c.id === dest.id ? 'on' : ''}" onclick="_inv.lote(this)">${esc(c.cant)} u. · ${esc(c.venc || 'sin vencimiento')}${c.obs ? ' · ' + esc(c.obs) : ''}</button>`).join('')}</div></div>` : ''}
           </div>
         <input type="hidden" id="inv-f-modo" value="sumar"><input type="hidden" id="inv-f-dest" value="${esc(dest.id)}"><input type="hidden" id="inv-f-prev" value="${Number(dest.cant) || 0}">` : ''}
       <label class="inv-lbl" id="inv-f-lblcant">${dest ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : 'CANTIDAD'}</label>
       <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" data-nav type="number" autocomplete="off" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0" oninput="_inv.totSuma();_inv.repCuenta()"><button type="button" onclick="_inv.mas(1)">+</button></div>
-      ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0} · sin cantidad solo se guarda el vencimiento / las observaciones${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(del lote elegido)</small>` : ''}</div>` : ''}
+      ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0}${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(del lote elegido)</small>` : ''}</div>` : ''}
+      ${dest ? `<div id="inv-venc-fijo" class="inv-fijo">Vencimiento del lote: <b id="inv-venc-fijo-v">${puntoVenc(dest.venc || 'No corresponde')}${esc(dest.venc || 'No corresponde')}</b><span id="inv-obs-fijo">${dest.obs ? ' · Obs.: ' + esc(dest.obs) : ''}</span>
+        <div style="font-weight:500;font-size:11.5px;margin-top:3px;">¿Tienen otro vencimiento? Usá <a href="#" onclick="_inv.modo('aparte');return false;">🆕 Lote nuevo</a>. ¿Hay que cambiar el del lote? Usá <a href="#" onclick="_inv.modo('corregir');return false;">✏️ Corregir</a>.</div></div>` : ''}
+      <div id="inv-sec-venc" style="${dest ? 'display:none;' : ''}">
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
       <input type="hidden" id="inv-f-venc" value="${esc((base && base.venc) || 'No corresponde')}">
       <div class="inv-chips inv-venc" data-nav tabindex="0">${VENC_OPC.concat(base && base.venc && !VENC_OPC.includes(base.venc) ? [base.venc] : []).map(v => `<button type="button" data-v="${esc(v)}" onclick="_inv.venc(this)" class="${((base && base.venc) || 'No corresponde') === v ? 'on' : ''}">${puntoVenc(v)}${esc(v)}</button>`).join('')}</div>
@@ -27808,13 +27825,17 @@ _invTemaBoton();
           <div id="inv-rep-est"></div>
           <button type="button" data-nav class="inv-rep-link" onclick="_inv.reparto(false)">✕ No repartir (todo con un solo vencimiento)</button>
         </div></div>` : ''}
+      </div>
+      <div id="inv-sec-obs" style="${dest ? 'display:none;' : ''}">
       <label class="inv-lbl">OBSERVACIONES (opcional)</label>
       <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${base && (base.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
       <input id="inv-f-obs" data-nav class="inv-in" autocomplete="off" value="${esc(base ? base.obs || '' : '')}" placeholder="Algo para aclarar">
+      </div>
       <label class="inv-lbl">N° DE SERIE (opcional · equipos)</label>
       <textarea id="inv-f-serie" data-nav class="inv-in" rows="2" style="resize:vertical;font-family:'DM Mono',monospace;" placeholder="Uno por renglón (o separados por coma). Con lector de códigos: escaneá uno tras otro" oninput="_inv.serieCuenta()">${esc(((base && base.series) || []).join('\n'))}</textarea>
       <div id="inv-f-serie-n" style="font-size:11.5px;color:var(--text3);margin-top:3px;">${(base && base.series && base.series.length) ? base.series.length + ' número' + (base.series.length !== 1 ? 's' : '') + ' de serie' : ''}</div>
       <input type="hidden" id="inv-f-id" value="${esc(opt.id || '')}"><input type="hidden" id="inv-f-skufijo" value="${esc(manual ? '' : sku)}">
+      <div id="inv-f-resumen" class="inv-resumen"></div>
       <div class="inv-ficha-pie">
         <button class="inv-btn" style="flex:1;padding:12px;" onclick="_inv.cerrarFicha()">Cancelar</button>
         <button class="inv-btn ok" style="flex:2;padding:12px;font-size:15px;" onclick="_inv.guardar()">✓ Guardar</button>
@@ -27824,6 +27845,10 @@ _invTemaBoton();
     // que iba a Guardar caía afuera y se perdía lo cargado). Se cierra con Cancelar.
     bd.addEventListener('click', e => { if (e.target === bd && !TACTIL) cerrarFicha(); });
     bd.addEventListener('keydown', teclaFicha);
+    // Resumen en palabras de lo que va a pasar al guardar: se actualiza con cada cambio
+    bd.addEventListener('input', () => _inv.resumen());
+    bd.addEventListener('click', () => setTimeout(() => _inv.resumen(), 0));
+    if (dest) _inv.modo('sumar', true); else _inv.resumen();
     setTimeout(() => { if (bd.contains(document.activeElement) && document.activeElement !== bd) return; const f = manual && !ed ? $('inv-f-sku') : $('inv-f-cant'); if (f) { f.focus(); f.select && f.select(); } }, 30);
   }
   // ── Teclado ──
@@ -27928,9 +27953,9 @@ _invTemaBoton();
     if ($('inv-rep') && $('inv-rep').style.display !== 'none') { guardarReparto(); return; }
     const id = $('inv-f-id').value;
     let cantTxt = String($('inv-f-cant').value).trim();
-    // Sumar / Quitar sin cantidad = solo cambiar vencimiento u observaciones de lo ya contado
     const modo0 = $('inv-f-modo') ? $('inv-f-modo').value : '';
-    if (!id && (modo0 === 'sumar' || modo0 === 'quitar') && (cantTxt === '' || Number(cantTxt) === 0)) cantTxt = '0';
+    // Sumar / Quitar necesitan una cantidad (ya no cambian vencimiento ni observaciones del lote a escondidas)
+    if (!id && (modo0 === 'sumar' || modo0 === 'quitar') && (cantTxt === '' || Number(cantTxt) === 0)) { aviso(`Poné cuántas ${modo0 === 'sumar' ? 'sumar' : 'quitar'}. Para cambiar el vencimiento o las observaciones del lote usá ✏️ Corregir`, 'warn'); $('inv-f-cant').focus(); return; }
     if (cantTxt === '' || isNaN(Number(cantTxt)) || Number(cantTxt) < 0) { aviso('Poné la cantidad', 'warn'); $('inv-f-cant').focus(); return; }
     const manual = !!$('inv-f-sku');
     const sku = manual ? String($('inv-f-sku').value).trim() : $('inv-f-skufijo').value;
@@ -27943,6 +27968,17 @@ _invTemaBoton();
     let pr;
     const modo = $('inv-f-modo') ? $('inv-f-modo').value : '';
     const destId = $('inv-f-dest') ? $('inv-f-dest').value : '';
+    // ✏️ Corregir un lote: total, vencimiento y observaciones (si cambia el total queda anotado como ajuste)
+    if (!id && modo === 'corregir' && destId && S.conteos[destId]) {
+      const d = S.conteos[destId], prev = Number(d.cant) || 0, nuevo = Number(cantTxt);
+      const nc = v => (v || '') === 'No corresponde' ? '' : (v || '');
+      if (nuevo === prev && nc(d.venc) === nc(obj.venc) && (d.obs || '') === obj.obs && (d.series || []).join('|') === obj.series.join('|')) { aviso('No cambiaste nada del lote', 'warn'); S._guardando = 0; return; }
+      const up = { cant: nuevo, venc: obj.venc, obs: obj.obs, series: obj.series, editadoPor: quienAhora(), editado: Date.now() };
+      if (nuevo !== prev) up.sumas = (d.sumas || []).concat([{ cant: nuevo - prev, quien: quienAhora(), ts: Date.now(), corr: true }]);
+      db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update(up).then(() => aviso(`✓ Lote corregido: ${desc || obj.sku}${nuevo !== prev ? ` · ${prev} → ${nuevo}` : ''} · ${obj.venc || 'No corresponde'}`)).catch(fallo);
+      S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
+      return;
+    }
     if (!id && (modo === 'sumar' || modo === 'quitar') && destId && S.conteos[destId]) {
       const prev = Number(S.conteos[destId].cant) || 0;
       let suma = Number(cantTxt);
@@ -27960,7 +27996,7 @@ _invTemaBoton();
         return;
       }
       const sumas = (S.conteos[destId].sumas || []).concat([{ cant: suma, quien: quienAhora(), ts: Date.now() }]);
-      db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, venc: obj.venc, obs: obj.obs, series: obj.series, sumas, editadoPor: quienAhora(), editado: Date.now() })
+      db.ref(`${RAIZ}/${S.inv}/conteos/${destId}`).update({ cant: prev + suma, series: obj.series, sumas, editadoPor: quienAhora(), editado: Date.now() }) // vencimiento y obs. del lote: no se tocan
         .then(() => aviso(`✓ ${prev} ${suma < 0 ? '−' : '+'} ${Math.abs(suma)} = ${prev + suma} × ${desc || obj.sku}`)).catch(fallo);
       S.q = ''; const qi = $('inv-q'); if (qi) qi.value = ''; cerrarFicha(); pintar();
       return;
@@ -27976,7 +28012,7 @@ _invTemaBoton();
   function repDestino(){
     const id = $('inv-f-id') && $('inv-f-id').value; if (id && S.conteos[id]) return id;
     const m = $('inv-f-modo') ? $('inv-f-modo').value : '', d = $('inv-f-dest') ? $('inv-f-dest').value : '';
-    return d && m !== 'aparte' && S.conteos[d] ? d : '';
+    return d && m === 'corregir' && S.conteos[d] ? d : '';
   }
   function guardarReparto(){
     const ins = [...document.querySelectorAll('#inv-rep input[data-rep]')];
@@ -28748,7 +28784,42 @@ _invTemaBoton();
       $('inv-f-obs').value = c.obs || '';
       if ($('inv-f-serie')) { $('inv-f-serie').value = (c.series || []).join('\n'); _inv.serieCuenta(); }
       document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.toggle('on', (c.obs || '').includes(b.dataset.v)));
+      const vf = $('inv-venc-fijo-v'); if (vf) vf.innerHTML = puntoVenc(c.venc || 'No corresponde') + esc(c.venc || 'No corresponde');
+      const of = $('inv-obs-fijo'); if (of) of.textContent = c.obs ? ' · Obs.: ' + c.obs : '';
+      if ($('inv-f-modo') && $('inv-f-modo').value === 'corregir') $('inv-f-cant').value = Number(c.cant) || 0;
       _inv.totSuma();
+    },
+    // Resumen en palabras de lo que va a pasar al guardar
+    resumen(){
+      const r = $('inv-f-resumen'); if (!r) return;
+      const m = $('inv-f-modo') ? $('inv-f-modo').value : '', d = $('inv-f-dest') ? S.conteos[$('inv-f-dest').value] : null;
+      const tt = String($('inv-f-cant').value).trim(), n = Number(tt) || 0;
+      const venc = $('inv-f-venc').value || 'No corresponde', obs = String($('inv-f-obs').value).trim();
+      const vv = v => String(v || 'No corresponde').replace(/^Vencimiento /, '');
+      const lote = d ? `lote de ${Number(d.cant) || 0} · ${vv(d.venc)}` : '';
+      const repAb = $('inv-rep') && $('inv-rep').style.display !== 'none';
+      let txt = '', tono = '';
+      if (repAb) {
+        const partes = [...document.querySelectorAll('#inv-rep input[data-rep]')].map(i => ({ v: i.dataset.rep, c: Number(i.value) || 0 })).filter(p => p.c > 0);
+        const lista = partes.map(p => p.c + ' ' + vv(p.v)).join(' + ') || '…';
+        txt = repDestino() ? `Vas a repartir el ${lote} en: ${lista}` : `Vas a cargar ${partes.length > 1 ? partes.length + ' lotes' : 'el lote'}: ${lista}`;
+      } else if (m === 'sumar' && d) {
+        txt = n ? `Vas a <b>sumar ${n}</b> al ${lote} → queda en <b>${(Number(d.cant) || 0) + n}</b>` : `Poné cuántas encontraste para sumar al ${lote}`; tono = n ? '' : 'gris';
+      } else if (m === 'quitar' && d) {
+        const q = (Number(d.cant) || 0) - n;
+        txt = n ? `Vas a <b>quitar ${n}</b> del ${lote} → queda en <b>${q}</b>${q < 0 ? ' ⚠ no puede quedar negativo' : ''}` : `Poné cuántas hay que quitar del ${lote}`; tono = !n ? 'gris' : q < 0 ? 'mal' : 'quitar';
+      } else if (m === 'aparte') {
+        txt = `Vas a crear un <b>lote nuevo de ${n || '…'}</b> · ${vv(venc)}${obs ? ' · ' + esc(obs) : ''} (el ${lote} no se toca)`; tono = n ? '' : 'gris';
+      } else if (m === 'corregir' && d) {
+        const cambios = [];
+        if (tt !== '' && n !== (Number(d.cant) || 0)) cambios.push(`total ${Number(d.cant) || 0} → <b>${n}</b>`);
+        if ((d.venc || 'No corresponde') !== venc) cambios.push(`vencimiento ${vv(d.venc)} → <b>${vv(venc)}</b>`);
+        if ((d.obs || '') !== obs) cambios.push(`observaciones → <b>${esc(obs) || '(ninguna)'}</b>`);
+        txt = cambios.length ? `Vas a corregir el ${lote}: ${cambios.join(' · ')}` : `Cambiá el total, el vencimiento o las observaciones del ${lote}`; tono = cambios.length ? 'corr' : 'gris';
+      } else {
+        txt = tt === '' ? 'Poné la cantidad' : `Vas a guardar <b>${n}</b> · ${vv(venc)}${obs ? ' · ' + esc(obs) : ''}`; tono = tt === '' ? 'gris' : '';
+      }
+      r.className = 'inv-resumen' + (tono ? ' ' + tono : ''); r.innerHTML = txt;
     },
     hover(sku){ S.hover = sku; },
     // Repartir la cantidad entre varios vencimientos (se guarda un renglón por cada vencimiento)
@@ -28769,6 +28840,7 @@ _invTemaBoton();
         if (tot) tot.style.display = ($('inv-f-modo') && $('inv-f-modo').value === 'aparte') ? 'none' : '';
         S._repCantPrev = undefined;
       }
+      setTimeout(() => _inv.resumen(), 0);
       if (b && !on) { const d = repDestino(); b.textContent = d ? `➗ ¿Hay de distintos vencimientos? Repartir los ${Number(S.conteos[d].cant) || 0} ya contados` : '➗ ¿Hay de distintos vencimientos? Repartir la cantidad'; }
       _inv.repCuenta();
       if (silencio) return;
@@ -28794,24 +28866,34 @@ _invTemaBoton();
       if (i === ins.length - 1 || (tt && suma === Number(tt) && suma > 0)) { guardar(); return; }
       ins[i + 1].focus(); ins[i + 1].select();
     },
-    modo(m){
-      const i = $('inv-f-modo'); if (!i) return; i.value = m;
-      ['sumar', 'quitar', 'aparte'].forEach(x => $('inv-modo-' + x).classList.toggle('on', m === x));
-      $('inv-f-lblcant').textContent = m === 'sumar' ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : m === 'quitar' ? 'CANTIDAD A QUITAR (se resta)' : 'CANTIDAD (renglón aparte)';
-      const t = $('inv-f-tot'); if (t) t.style.display = m === 'aparte' ? 'none' : '';
-      _inv.reparto(false, true); // al cambiar de modo se cierra el reparto (y el botón dice qué va a repartir)
-      const lw = $('inv-lote-wrap'); if (lw) lw.style.display = m === 'aparte' ? 'none' : '';
-      if (m !== 'aparte' && S._modoPrev === 'aparte') _inv.aplicarLote($('inv-f-dest').value);
-      S._modoPrev = m;
+    // ¿Qué querés hacer? (solo si el producto ya está contado en el sector). Cada acción muestra solo lo que corresponde:
+    //  sumar / quitar → sobre un lote, con SU vencimiento (no se puede cambiar: así no se pisa el lote)
+    //  aparte         → lote nuevo con otro vencimiento (o repartido en varios)
+    //  corregir       → cambiar el total, el vencimiento o las observaciones del lote, o repartirlo
+    modo(m, sinFoco){
+      const i = $('inv-f-modo'); if (!i) return;
+      const antes = S._modoPrev; i.value = m;
+      _inv.reparto(false, true); // (después de fijar el modo: así el botón dice qué va a repartir)
+      ['sumar', 'quitar', 'aparte', 'corregir'].forEach(x => { const b = $('inv-modo-' + x); if (b) b.classList.toggle('on', m === x); });
+      const fijo = m === 'sumar' || m === 'quitar';
+      $('inv-f-lblcant').textContent = { sumar: 'CANTIDAD QUE ENCONTRASTE (se suma al lote)', quitar: 'CANTIDAD A QUITAR (se resta del lote)', aparte: 'CANTIDAD DEL LOTE NUEVO', corregir: 'TOTAL CORRECTO DEL LOTE' }[m];
+      const ver = (id, si) => { const e = $(id); if (e) e.style.display = si ? '' : 'none'; };
+      ver('inv-f-tot', fijo); ver('inv-venc-fijo', fijo); ver('inv-sec-venc', !fijo); ver('inv-sec-obs', !fijo);
+      ver('inv-lote-wrap', m !== 'aparte'); ver('inv-rep-wrap', m === 'aparte' || m === 'corregir');
       if (m === 'aparte') { $('inv-f-venc').value = 'No corresponde'; document.querySelectorAll('#inv-ficha .inv-venc button').forEach(b => b.classList.toggle('on', b.dataset.v === 'No corresponde')); $('inv-f-obs').value = ''; document.querySelectorAll('#inv-ficha .inv-obs button').forEach(b => b.classList.remove('on')); if ($('inv-f-serie')) { $('inv-f-serie').value = ''; _inv.serieCuenta(); } }
-      _inv.totSuma();
-      const c = $('inv-f-cant'); if (c) c.focus();
+      else _inv.aplicarLote($('inv-f-dest').value); // vuelve a mostrar lo del lote elegido
+      const c = $('inv-f-cant');
+      if (m === 'corregir') c.value = Number($('inv-f-prev').value) || 0;
+      else if (antes === 'corregir') c.value = '';
+      S._modoPrev = m;
+      _inv.totSuma(); _inv.resumen();
+      if (!sinFoco && c) { c.focus(); c.select && c.select(); }
     },
     totSuma(){
       const t = $('inv-f-tot'), p = $('inv-f-prev'); if (!t || !p) return;
       const prev = Number(p.value) || 0, n = Number($('inv-f-cant').value) || 0;
       const quitar = $('inv-f-modo') && $('inv-f-modo').value === 'quitar';
-      t.firstChild.textContent = !n ? `Total: ${prev} · sin cantidad solo se guarda el vencimiento / las observaciones` : quitar ? `Total: ${prev} − ${n} = ${prev - n}${n > prev ? ' ⚠ no puede quedar negativo' : ''}` : `Total: ${prev} + ${n} = ${prev + n}`;
+      t.firstChild.textContent = !n ? `Total del lote: ${prev}` : quitar ? `Total: ${prev} − ${n} = ${prev - n}${n > prev ? ' ⚠ no puede quedar negativo' : ''}` : `Total: ${prev} + ${n} = ${prev + n}`;
       t.style.color = quitar ? '#b91c1c' : '#065f46';
     },
     // Google frena las miniaturas de Drive cuando se piden muchas juntas: se reintenta varias
