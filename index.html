@@ -27427,32 +27427,20 @@ function _edMarcarFiltrosActivos(){
   .inv-lbl{ font-size:11.5px; font-weight:800; color:var(--text3); margin-top:10px; display:block; letter-spacing:.3px; }
   .inv-in{ width:100%; border:1px solid var(--border); border-radius:10px; padding:9px 11px; font-size:14px; background:var(--panel); color:var(--text); font-family:inherit; }
   .inv-aviso{ background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:10px; }
-  /* Colores por vencimiento (como en el Excel): rojo vencido/roto/discontinuado · naranja antes de Marzo · amarillo Abril a Junio */
-  .inv-tabla-sec tr.inv-v-rojo td{ background:#ffe4e6; }
-  .inv-tabla-sec tr.inv-v-naranja td{ background:#fde3cc; }
-  .inv-tabla-sec tr.inv-v-amarillo td{ background:#fff4c2; }
-  /* Verde discreto: solo la celda del vencimiento (Julio a Diciembre / 2028 en adelante) */
-  .inv-tabla-sec tr.inv-v-verde td:nth-child(4), .inv-tabla-sec tr.inv-v-verde[data-sku]:hover td:nth-child(4), .inv-tabla-sec tr.inv-v-verde.kb td:nth-child(4){ background:#dcfce7; color:#166534; }
-  .inv-fila.inv-v-verde{ box-shadow:inset 4px 0 0 #22c55e; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-verde td:nth-child(4), html[data-theme="dark"] .inv-tabla-sec tr.inv-v-verde[data-sku]:hover td:nth-child(4), html[data-theme="dark"] .inv-tabla-sec tr.inv-v-verde.kb td:nth-child(4){ background:#12301f; color:#86efac; }
-  .inv-tabla-sec tr.inv-v-rojo td:nth-child(4), .inv-tabla-sec tr.inv-v-rojo td:nth-child(5){ color:#9c0006; font-weight:800; }
-  .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ color:#9a3412; font-weight:800; }
-  .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ color:#854d0e; font-weight:800; }
-  /* Al tocar / mantener apretado (o con el mouse encima) el renglón sigue con su color, un poco más fuerte */
-  .inv-tabla-sec tr.inv-v-rojo[data-sku]:hover td, .inv-tabla-sec tr.inv-v-rojo.kb td{ background:#fecdd3; }
-  .inv-tabla-sec tr.inv-v-naranja[data-sku]:hover td, .inv-tabla-sec tr.inv-v-naranja.kb td{ background:#fbd0a8; }
-  .inv-tabla-sec tr.inv-v-amarillo[data-sku]:hover td, .inv-tabla-sec tr.inv-v-amarillo.kb td{ background:#fde98a; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo[data-sku]:hover td, html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo.kb td{ background:#55242e; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja[data-sku]:hover td, html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja.kb td{ background:#573313; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo[data-sku]:hover td, html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo.kb td{ background:#4d4414; }
-  .inv-fila.inv-v-rojo{ background:#ffe4e6; } .inv-fila.inv-v-naranja{ background:#fde3cc; } .inv-fila.inv-v-amarillo{ background:#fff4c2; }
+  /* Colores por vencimiento (como en el Excel): SOLO en la celda del vencimiento.
+     rojo Vencido · naranja antes de Marzo · amarillo Abril a Junio · verde Julio a Diciembre / 2028 en adelante.
+     Roto / Discontinuado: la celda de Observaciones en rojo. */
+  .inv-tabla-sec tr.inv-v-rojo td:nth-child(4), .inv-tabla-sec tr.inv-o-rojo td:nth-child(5){ background:#ffe4e6 !important; color:#9c0006; font-weight:800; }
+  .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ background:#fde3cc !important; color:#9a3412; font-weight:800; }
+  .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ background:#fff4c2 !important; color:#854d0e; font-weight:800; }
+  .inv-tabla-sec tr.inv-v-verde td:nth-child(4){ background:#dcfce7 !important; color:#166534; }
+  .inv-fila.inv-v-rojo{ box-shadow:inset 4px 0 0 #dc2626; } .inv-fila.inv-v-naranja{ box-shadow:inset 4px 0 0 #f97316; }
+  .inv-fila.inv-v-amarillo{ box-shadow:inset 4px 0 0 #eab308; } .inv-fila.inv-v-verde{ box-shadow:inset 4px 0 0 #22c55e; }
   .inv-ficha-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:0; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td, html[data-theme="dark"] .inv-fila.inv-v-rojo{ background:#3f1d24; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja td, html[data-theme="dark"] .inv-fila.inv-v-naranja{ background:#40260f; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo td, html[data-theme="dark"] .inv-fila.inv-v-amarillo{ background:#3a3210; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td:nth-child(4), html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td:nth-child(5){ color:#fda4af; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ color:#fdba74; }
-  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ color:#fde047; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-rojo td:nth-child(4), html[data-theme="dark"] .inv-tabla-sec tr.inv-o-rojo td:nth-child(5){ background:#3f1d24 !important; color:#fda4af; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-naranja td:nth-child(4){ background:#40260f !important; color:#fdba74; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-amarillo td:nth-child(4){ background:#3a3210 !important; color:#fde047; }
+  html[data-theme="dark"] .inv-tabla-sec tr.inv-v-verde td:nth-child(4){ background:#12301f !important; color:#86efac; }
   /* Repartir por vencimiento */
   .inv-rep-link{ background:none; border:none; color:#0284c7; font-weight:700; font-size:12.5px; cursor:pointer; padding:6px 0; text-align:left; font-family:inherit; }
   .inv-rep-link:hover{ text-decoration:underline; }
@@ -27529,6 +27517,16 @@ _invTemaBoton();
   };
   const ajusteTxt = (x, base, nom = n => n) => { const h = horaAjuste(x.ts, base); return (Number(x.cant) < 0 ? '−' + Math.abs(x.cant) : '+' + x.cant) + (x.quien ? ' ' + nom(x.quien) : '') + (h ? ` (${h})` : ''); };
   const fallo = e => { console.error('[Inventario]', e); aviso('⚠ No se pudo guardar en Firebase: ' + (e && e.message || e), 'error'); };
+  // "Vencido" es un vencimiento, no una observación: los renglones viejos que lo tienen en
+  // Observaciones se muestran (y al volver a guardarse quedan) con Vencimiento = "Vencido"
+  function normalizarVencido(o){
+    Object.values(o).forEach(c => {
+      if (!c || !/\bvencid[oa]s?\b/i.test(String(c.obs || ''))) return;
+      c.venc = 'Vencido';
+      c.obs = String(c.obs).replace(/\bvencid[oa]s?\b/ig, '').replace(/\s*([,;·])\s*(?=[,;·]|$)/g, '').replace(/^[\s,;·]+|[\s,;·]+$/g, '').replace(/\s{2,}/g, ' ').trim();
+    });
+    return o;
+  }
   const conteosArr = () => Object.entries(S.conteos || {}).map(([id, c]) => Object.assign({ id }, c));
   // El nombre se lee siempre del campo "Quién cuenta" (el navegador a veces lo completa solo,
   // sin avisar, y entonces no quedaba guardado en los renglones ni en el Excel).
@@ -27545,7 +27543,7 @@ _invTemaBoton();
     S.refMeta = db.ref(`${RAIZ}/${id}/meta`);
     S.refMeta.on('value', sn => { S.meta = sn.val() || {}; pintarHead(); pintar(); }, fallo);
     S.refConteos = db.ref(`${RAIZ}/${id}/conteos`);
-    S.refConteos.on('value', sn => { S.conteos = sn.val() || {}; S.alDia = new Date(); pintarEstado(); pintar(); }, fallo);
+    S.refConteos.on('value', sn => { S.conteos = normalizarVencido(sn.val() || {}); S.alDia = new Date(); pintarEstado(); pintar(); }, fallo);
   }
   function pintarEstado(){
     const e = $('inv-estado'); if (!e) return;
@@ -27665,7 +27663,7 @@ _invTemaBoton();
       <tr><th style="width:56px">Foto</th><th>SKU</th><th>Producto</th><th>Vencimiento</th><th>Obs.</th><th>Quién · hora</th><th class="num">Total</th><th></th></tr>
       ${L.map(c => {
         const it = catalogoBySku.get(c.sku);
-        return `<tr data-sku="${esc(c.sku)}" class="${colorConteo(c) ? 'inv-v-' + colorConteo(c) : ''}" onclick="if(!event.target.closest('button'))_inv.ficha(this.dataset.sku)" style="cursor:pointer;">
+        return `<tr data-sku="${esc(c.sku)}" class="${clasesColor(c)}" onclick="if(!event.target.closest('button'))_inv.ficha(this.dataset.sku)" style="cursor:pointer;">
           <td>${it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;display:block;">` : `<span style="font-size:22px;">🦷</span>`}</td>
           <td style="white-space:nowrap;font-family:'DM Mono',monospace;font-weight:700;color:#0284c7;">${esc(c.sku)}${c.manual ? ' <small style="color:var(--text3);font-family:inherit;">manual</small>' : ''}</td>
           <td style="font-weight:700;">${esc(c.desc || (it && it.n) || c.sku)}</td>
@@ -27679,7 +27677,7 @@ _invTemaBoton();
   }
   function filaConteo(c, conFoto){
     const it = catalogoBySku.get(c.sku);
-    return `<div class="inv-fila${colorConteo(c) ? ' inv-v-' + colorConteo(c) : ''}">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
+    return `<div class="inv-fila ${clasesColor(c)}">${conFoto ? (it && it.img ? `<img src="${foto(it, 80)}" loading="lazy" alt="" onerror="_inv.fotoError(this)">` : `<span style="width:40px;text-align:center">🦷</span>`) : ''}
       <div class="t"><b>${esc(c.desc || (it && it.n) || c.sku)}</b><small>${esc(c.sku)}${c.manual ? ' · manual' : ''}${c.venc ? ' · vence ' + esc(c.venc) : ''}${c.obs ? ' · ' + esc(c.obs) : ''} · ${esc(c.quien || '')} ${hora(c.ts)}${c.sumas && c.sumas.length ? ' · <b style="color:#059669">ajustes ' + c.sumas.map(x => esc(ajusteTxt(x, c.ts))).join(', ') + '</b>' : ''}</small></div>
       <span class="c">${esc(c.cant)}</span>
       <button class="inv-btn" title="Editar" onclick="_inv.editar('${c.id}')">✏️</button>
@@ -27752,7 +27750,7 @@ _invTemaBoton();
 
   // ── Ficha para cargar / editar ──
   // Opciones de vencimiento (las mismas de la lista desplegable del Excel). Sin elegir = "No corresponde".
-  const VENC_OPC = ['Vencimiento 2028 en adelante', 'Vencimiento Julio a Diciembre', 'Vencimiento Abril a Junio', 'Vencimiento antes de Marzo', 'No corresponde'];
+  const VENC_OPC = ['Vencimiento 2028 en adelante', 'Vencimiento Julio a Diciembre', 'Vencimiento Abril a Junio', 'Vencimiento antes de Marzo', 'Vencido', 'No corresponde'];
   const TACTIL = !!(window.matchMedia && window.matchMedia('(hover:none)').matches);
   // iPhone: al cerrarse el teclado a veces la pantalla queda corrida/agrandada; se vuelve a acomodar
   if (TACTIL) document.addEventListener('focusout', () => setTimeout(() => {
@@ -27760,8 +27758,8 @@ _invTemaBoton();
     if (!$('inv-root').classList.contains('abierto') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
     window.scrollTo(0, 0);
   }, 120));
-  const CHIPS = ['Discontinuado', 'Roto', 'Vencido', 'Sin etiqueta', 'Muestra'];
-  const puntoVenc = v => /antes de marzo/i.test(v) ? '<span class="inv-ficha-dot" style="background:#f97316"></span>' : /abril a junio/i.test(v) ? '<span class="inv-ficha-dot" style="background:#eab308"></span>' : /julio a diciembre|2028 en adelante/i.test(v) ? '<span class="inv-ficha-dot" style="background:#22c55e"></span>' : '';
+  const CHIPS = ['Discontinuado', 'Roto', 'Sin etiqueta', 'Muestra']; // "Vencido" pasó a ser una opción de Vencimiento
+  const puntoVenc = v => /^vencid/i.test(v) ? '<span class="inv-ficha-dot" style="background:#dc2626"></span>' : /antes de marzo/i.test(v) ? '<span class="inv-ficha-dot" style="background:#f97316"></span>' : /abril a junio/i.test(v) ? '<span class="inv-ficha-dot" style="background:#eab308"></span>' : /julio a diciembre|2028 en adelante/i.test(v) ? '<span class="inv-ficha-dot" style="background:#22c55e"></span>' : '';
   function abrirFicha(opt){
     // opt: { sku, id (editar), manual }
     document.getElementById('inv-ficha-bd')?.remove();
@@ -28097,7 +28095,9 @@ _invTemaBoton();
   const esVenceAbrilJunio = c => /abril a junio/i.test(String(c.venc || ''));
   // verde (solo la celda del vencimiento, discreto) = Julio a Diciembre y 2028 en adelante. "No corresponde": sin color
   const esVenceLejos = c => /julio a diciembre|2028 en adelante/i.test(String(c.venc || ''));
-  const colorConteo = c => !c ? '' : esProblema(c) ? 'rojo' : esVencePronto(c) ? 'naranja' : esVenceAbrilJunio(c) ? 'amarillo' : esVenceLejos(c) ? 'verde' : '';
+  const colorConteo = c => !c ? '' : /^vencid/i.test(String(c.venc || '')) ? 'rojo' : esVencePronto(c) ? 'naranja' : esVenceAbrilJunio(c) ? 'amarillo' : esVenceLejos(c) ? 'verde' : '';
+  const obsProblema = c => !!c && /\brot[oa]s?\b|discontinu/i.test(String(c.obs || ''));
+  const clasesColor = c => [colorConteo(c) ? 'inv-v-' + colorConteo(c) : '', obsProblema(c) ? 'inv-o-rojo' : ''].filter(Boolean).join(' ');
   const ROJO = {}, AMARILLO = {}, NARANJA = {}, VERDE = {}; let ST_STOCK_ENC = 5;
   const XL_STYLES_FINAL = (() => {
     let st = XL_STYLES;
@@ -28146,7 +28146,10 @@ _invTemaBoton();
     for (let r = 7; r <= fin; r++) {
       const c = R[r - 7];
       const desc = c ? (c.desc || (catalogoBySku.get(c.sku) || {}).n || '') : '';
-      const st = k => { const col = colorConteo(c); return col === 'rojo' ? ROJO[k] : col === 'naranja' ? NARANJA[k] : col === 'amarillo' ? AMARILLO[k] : (col === 'verde' && k === 13) ? VERDE[k] : k; }; // el verde va solo en la columna Vencimiento // rojo: vencido/roto/discontinuado · naranja: antes de Marzo · amarillo: Abril a Junio
+      const st = k => { // color solo en la columna Vencimiento (13); Roto/Discontinuado: Observaciones (16) en rojo
+        if (k === 16) return obsProblema(c) ? ROJO[k] : k;
+        if (k !== 13) return k;
+        const col = colorConteo(c); return col === 'rojo' ? ROJO[k] : col === 'naranja' ? NARANJA[k] : col === 'amarillo' ? AMARILLO[k] : col === 'verde' ? VERDE[k] : k; }; // rojo: vencido/roto/discontinuado · naranja: antes de Marzo · amarillo: Abril a Junio
       x += `<row r="${r}" ht="22.5" customHeight="1">`
         + (c ? cel('A' + r, st(11), skuVal(c.sku)) : cel('A' + r, 11)) // SKU alineado a la izquierda (numéricos y con letras parejos)
         + cel('B' + r, st(8), desc) // texto fijo (ya no depende de la hoja SKU)
