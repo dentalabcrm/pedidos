@@ -3503,10 +3503,19 @@ async function _cargarCarruselBanners() {
   _renderCarruselBanners();
 }
 
+// Admin: el banner viene oculto para aprovechar la pantalla (los clientes lo siguen viendo). Se puede volver a mostrar.
+const LS_BANNER_OCULTO = 'dentalab_admin_banner_oculto';
+const _bannerOcultoAdmin = () => { try { return localStorage.getItem(LS_BANNER_OCULTO) !== '0'; } catch (e) { return true; } };
+window._toggleBannerAdmin = () => { try { localStorage.setItem(LS_BANNER_OCULTO, _bannerOcultoAdmin() ? '0' : '1'); } catch (e) {} _renderCarruselBanners(); };
 function _renderCarruselBanners() {
   const cont = document.getElementById('carrusel-banners');
   if (!cont) return;
   if (_bannerTimer) { clearInterval(_bannerTimer); _bannerTimer = null; }
+  if (esAdminCatalogo() && _bannerOcultoAdmin()) {
+    cont.style.display = 'block';
+    cont.innerHTML = `<div style="display:flex;justify-content:flex-end;margin:-4px 0 6px;"><button onclick="_toggleBannerAdmin()" title="Los clientes lo siguen viendo" style="background:none;border:none;color:var(--text3);font-size:11.5px;cursor:pointer;padding:2px 4px;">🖼️ Mostrar banner</button></div>`;
+    return;
+  }
 
   if (!_bannersCarrusel.length) {
     if (esAdminCatalogo()) {
@@ -3534,7 +3543,7 @@ function _renderCarruselBanners() {
       <button class="carrusel-arrow right" onclick="_moverCarrusel(1)">›</button>
       <div class="carrusel-dots">${_bannersCarrusel.map((b, i) => `<div class="carrusel-dot${i === 0 ? ' active' : ''}" onclick="_irACarrusel(${i})"></div>`).join('')}</div>
       ` : ''}
-      ${esAdminCatalogo() ? `<button onclick="abrirGestionBanners()" title="Gestionar banners" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.5);border:none;border-radius:6px;padding:5px 8px;color:#fff;font-size:12px;cursor:pointer;">✏️</button>` : ''}
+      ${esAdminCatalogo() ? `<button onclick="abrirGestionBanners()" title="Gestionar banners" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.5);border:none;border-radius:6px;padding:5px 8px;color:#fff;font-size:12px;cursor:pointer;">✏️</button><button onclick="_toggleBannerAdmin()" title="Ocultar el banner (solo para vos; los clientes lo siguen viendo)" style="position:absolute;top:8px;right:48px;background:rgba(0,0,0,.5);border:none;border-radius:6px;padding:5px 8px;color:#fff;font-size:12px;cursor:pointer;">Ocultar</button>` : ''}
     </div>`;
 
   if (_bannersCarrusel.length > 1) _iniciarAutoAvanceCarrusel();
