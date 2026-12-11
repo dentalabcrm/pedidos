@@ -27768,7 +27768,7 @@ _invTemaBoton();
       b.innerHTML = `
         <div id="inv-aviso-quien"></div>
         <div class="inv-buscar">
-          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad (Shift+Q: cantidad rápida · Tab: buscar en lo contado)" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
+          <input id="inv-q" type="search" name="inv-buscar-${Date.now()}" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Buscá por nombre o SKU y tocá el producto para cargar la cantidad (Shift+Q: cantidad rápida · Tab: buscar en lo contado · Shift+Retroceso: borrar)" oninput="_inv.q(this.value)" onkeydown="_inv.teclaQ(event,this)">
           <button class="inv-btn" id="inv-voz-btn" onclick="_inv.voz()" title="Contar por voz (manos libres)" style="${vozSoportada() ? '' : 'display:none;'}">${VOZ.on ? '🎤 Escuchando' : '🎤'}</button>
           <button class="inv-btn" onclick="_inv.manual()">＋ Producto que no está</button>
         </div>
@@ -27913,10 +27913,18 @@ _invTemaBoton();
   }
   // ── Teclado ──
   // Resultados: flechas para moverse entre las tarjetas, Enter abre la marcada (o la primera).
+  // Shift + Retroceso: borra todo lo escrito en el buscador de una vez (igual que en el buscador del catálogo)
+  function borrarTodo(e, inp){
+    if (e.key !== 'Backspace' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !inp.value) return false;
+    e.preventDefault(); e.stopPropagation();
+    inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
   function teclaQ(e, inp){
     const k = e.key;
     // Con la ficha abierta, este buscador no hace nada (si no, un Enter volvía a abrir la ficha vacía)
     if (document.getElementById('inv-ficha-bd')) { if (k === 'Enter') e.preventDefault(); return; }
+    if (borrarTodo(e, inp)) return;
     // Si escribiste rápido y todavía no se actualizaron los resultados, se actualizan ya
     // (antes las flechas / Enter actuaban sobre la búsqueda anterior)
     if (['Enter', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(k) && (inp.value !== S.qPintada)) { clearTimeout(S._tq); S.q = inp.value; pintarResultados(); }
@@ -28860,6 +28868,7 @@ _invTemaBoton();
     // Buscador de lo ya contado: Tab vuelve al buscador principal; Esc lo borra; ↑↓ y Enter recorren la tabla
     teclaCont(e, inp){
       if (e.key === 'Escape' && inp.value) { e.stopPropagation(); inp.value = ''; _inv.qCont(''); return; }
+      if (borrarTodo(e, inp)) return;
       if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) { const q = $('inv-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') {
         const filas = [...document.querySelectorAll('#inv-res .inv-tabla-sec tr[data-sku]')];
