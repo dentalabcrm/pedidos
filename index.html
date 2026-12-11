@@ -27871,6 +27871,9 @@ _invTemaBoton();
       <label class="inv-lbl" id="inv-f-lblcant">${dest ? 'CANTIDAD QUE ENCONTRASTE (se suma)' : 'CANTIDAD'}</label>
       <div class="inv-cant"><button type="button" onclick="_inv.mas(-1)">−</button><input id="inv-f-cant" data-nav type="number" autocomplete="off" inputmode="numeric" min="0" value="${ed ? esc(ed.cant) : ''}" placeholder="0" oninput="_inv.totSuma();_inv.repCuenta()"><button type="button" onclick="_inv.mas(1)">+</button></div>
       ${dest ? `<div id="inv-f-tot" style="font-size:13px;font-weight:700;color:#065f46;margin-top:-4px;">Total: ${Number(dest.cant) || 0}${previos.length > 1 ? ` <small style="font-weight:600;color:var(--text3)">(del lote elegido)</small>` : ''}</div>` : ''}
+      <div id="inv-sec-obstxt" style="margin-top:10px;${dest ? 'display:none;' : ''}">
+      <input id="inv-f-obs" data-nav class="inv-in" autocomplete="off" value="${esc(base ? base.obs || '' : '')}" placeholder="Algo para aclarar (ej. F1, caja abierta…)">
+      </div>
       ${dest ? `<div id="inv-venc-fijo" class="inv-fijo">Vencimiento del lote: <b id="inv-venc-fijo-v">${puntoVenc(dest.venc || 'No corresponde')}${esc(dest.venc || 'No corresponde')}</b><span id="inv-obs-fijo">${dest.obs ? ' · Obs.: ' + esc(dest.obs) : ''}</span></div>` : ''}
       <div id="inv-sec-venc" style="${dest ? 'display:none;' : ''}">
       <label class="inv-lbl">VENCIMIENTO (opcional)</label>
@@ -27887,7 +27890,6 @@ _invTemaBoton();
       <div id="inv-sec-obs" style="${dest ? 'display:none;' : ''}">
       <label class="inv-lbl">OBSERVACIONES (opcional)</label>
       <div class="inv-chips inv-obs" data-nav tabindex="0">${CHIPS.map(c => `<button type="button" data-v="${c}" onclick="_inv.chip(this,'${c}')" class="${base && (base.obs || '').includes(c) ? 'on' : ''}">${c}</button>`).join('')}</div>
-      <input id="inv-f-obs" data-nav class="inv-in" autocomplete="off" value="${esc(base ? base.obs || '' : '')}" placeholder="Algo para aclarar">
       </div>
       <label class="inv-lbl">N° DE SERIE (opcional · equipos)</label>
       <textarea id="inv-f-serie" data-nav class="inv-in" rows="2" style="resize:vertical;font-family:'DM Mono',monospace;" placeholder="Uno por renglón (o separados por coma). Con lector de códigos: escaneá uno tras otro" oninput="_inv.serieCuenta()">${esc(((base && base.series) || []).join('\n'))}</textarea>
@@ -28990,7 +28992,7 @@ _invTemaBoton();
       const fijo = m === 'sumar' || m === 'quitar';
       $('inv-f-lblcant').textContent = { sumar: 'CANTIDAD QUE ENCONTRASTE (se suma al lote)', quitar: 'CANTIDAD A QUITAR (se resta del lote)', aparte: 'CANTIDAD DEL LOTE NUEVO', corregir: 'TOTAL CORRECTO DEL LOTE' }[m];
       const ver = (id, si) => { const e = $(id); if (e) e.style.display = si ? '' : 'none'; };
-      ver('inv-f-tot', fijo); ver('inv-venc-fijo', fijo); ver('inv-sec-venc', !fijo); ver('inv-sec-obs', !fijo);
+      ver('inv-f-tot', fijo); ver('inv-venc-fijo', fijo); ver('inv-sec-venc', !fijo); ver('inv-sec-obs', !fijo); ver('inv-sec-obstxt', !fijo);
       ver('inv-lote-wrap', m !== 'aparte'); ver('inv-rep-wrap', m === 'aparte' || m === 'corregir');
       // Lote nuevo: no se ofrecen los vencimientos que ya tienen un lote (para esos está ➕ Sumar)
       // Lote nuevo: los vencimientos que ya tienen lote se ven atenuados (se pueden usar si la observación
