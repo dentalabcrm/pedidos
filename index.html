@@ -1092,7 +1092,11 @@ const LS_CAMPOS_DATOS = ['cf-nombre','cf-dni','cf-email','cf-tel','cf-direccion'
 // pedido a pedido.
 const LS_KEY_DATOS_PERM = 'dentalab_datos_personales_v1';
 const LS_CAMPOS_DATOS_PERM = ['cf-nombre', 'cf-dni', 'cf-email', 'cf-tel'];
+// Admin: no se recuerdan datos personales (arma presupuestos para muchos clientes distintos; si se
+// guardaba uno, aparecía ese nombre en todos los presupuestos nuevos)
+const _esAdminDatos = () => { try { return typeof esAdminCatalogo === 'function' && esAdminCatalogo(); } catch (e) { return false; } };
 function _guardarDatosPermLS(){
+  if (_esAdminDatos()) return;
   try {
     const datos = {};
     LS_CAMPOS_DATOS_PERM.forEach(id => { const el = document.getElementById(id); if (el) datos[id] = el.value; });
@@ -1100,6 +1104,7 @@ function _guardarDatosPermLS(){
   } catch(e) {}
 }
 function _restaurarDatosPermLS(){
+  if (_esAdminDatos()) { try { localStorage.removeItem(LS_KEY_DATOS_PERM); } catch (e) {} return; }
   try {
     const raw = localStorage.getItem(LS_KEY_DATOS_PERM);
     if (!raw) return;
@@ -6475,9 +6480,12 @@ let _pedidoFullAmplio = (function(){ try { return localStorage.getItem('pedidoFu
 let _presuClienteNombre = '';
 let _presuClienteDni = '';
 function _presuDatosCliente(){
+  // Admin: el presupuesto usa SOLO su campo Cliente / CUIT (no los "Tus datos" del formulario de compra,
+  // que en la compu de la empresa pueden haber quedado con el nombre de otra persona)
+  const admin = typeof esAdminCatalogo === 'function' && esAdminCatalogo();
   return {
-    nombre: (_presuClienteNombre || document.getElementById('cf-nombre')?.value || '').trim(),
-    dni: (_presuClienteDni || document.getElementById('cf-dni')?.value || '').trim(),
+    nombre: (_presuClienteNombre || (admin ? '' : document.getElementById('cf-nombre')?.value) || '').trim(),
+    dni: (_presuClienteDni || (admin ? '' : document.getElementById('cf-dni')?.value) || '').trim(),
   };
 }
 // ── Condiciones comerciales + mensaje al cliente (admin), igual que en Presupuestos del CRM ──
