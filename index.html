@@ -322,7 +322,13 @@
     background:#fff;color:var(--text);font-family:'DM Sans',sans-serif;
   }
   .filtros-row select:focus{outline:2px solid var(--blue);outline-offset:-1px;background:#fff;}
-  .chk-ofertas{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text2);white-space:nowrap;cursor:pointer;}
+  .pf-busca-res{position:absolute;left:16px;right:16px;top:100%;z-index:30;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 32px rgba(0,0,0,.18);max-height:60vh;overflow-y:auto;margin-top:2px;}
+.pf-busca-item{display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--border);}
+.pf-busca-item.sel{background:rgba(2,132,199,.10);}
+.pf-busca-foto{width:42px;height:42px;border-radius:8px;overflow:hidden;background:#f4f6fa;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:.95;}
+.pf-busca-foto img{width:100%;height:100%;object-fit:cover;}
+#pf-busca:focus{outline:none;border-color:#0284c7;box-shadow:0 0 0 3px rgba(2,132,199,.15);}
+.chk-ofertas{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text2);white-space:nowrap;cursor:pointer;}
 .filtros-row > select{flex:1 1 150px;max-width:230px;min-width:0;}
 .herr-row{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:8px;margin-top:2px;border-top:1px dashed var(--border);}
 .herr-tit{font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--text3);margin-right:2px;}
@@ -6838,6 +6844,12 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
         <button onclick="_edMandarPedido()" title="Abre Envíos Dentalab con un envío nuevo ya completado con este pedido (cliente, N° de pedido, dirección, día, horario y cobro). Lo revisás y tocás Crear envío." style="padding:5px 10px;background:#0f172a;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">🛵 Mandar a Envíos</button>
         ${_presuHayMensajeEnvio() ? `<button onclick="presuAbrirMensajeEnvio()" title="Mensaje para confirmarle el envío al cliente (Envío Dentalab detectado en el PDF)" style="padding:5px 10px;background:#10b981;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📲 Mensaje al cliente</button>` : ''}
       </div>` : ''}
+      ${esAdmin ? `<div id="pf-busca-wrap" style="position:relative;padding:8px 16px 4px;">
+        <input id="pf-busca" type="text" autocomplete="off" spellcheck="false" value="${escHtml(_pfBuscaTxt)}" placeholder="🔎 Agregar producto: nombre o SKU   (Retroceso: venir acá · Shift+Retroceso: borrar · ↑↓ Enter: agregar)"
+          oninput="_pfBuscar(this.value)" onkeydown="_pfBuscaTecla(event, this)" onfocus="_pfBuscaFoco = true; if (this.value) _pfBuscar(this.value)" onblur="_pfBuscaFoco = false; setTimeout(_pfBuscaCerrarSiNoFoco, 150)"
+          style="width:100%;box-sizing:border-box;border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px;background:var(--panel);color:var(--text);font-family:inherit;">
+        <div id="pf-busca-res" class="pf-busca-res" style="display:none;"></div>
+      </div>` : ''}
       <div id="pedido-full-body" style="overflow-y:auto;padding:4px 16px;flex:1;">${_pedidoFullAmplio ? `<div class="pf-cols" style="column-width:480px;column-gap:28px;">${filas}</div>` : filas}</div>
       <div id="pedido-full-footer" style="padding:16px 20px;border-top:1px solid var(--border);">
         ${_mostrarPanelEnvio ? `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:var(--panel2);">
@@ -6900,6 +6912,71 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
   document.body.appendChild(bd);
   _pfColsAjustar();
   bd.addEventListener('click', e => { if (e.target === bd) bd.remove(); });
+  // Si se estaba usando el buscador propio, sigue ahí (con lo escrito y la lista abierta) después de redibujar
+  if (_pfBuscaFoco) { const pi = document.getElementById('pf-busca'); if (pi) { pi.focus(); const n = pi.value.length; try { pi.setSelectionRange(n, n); } catch (e) {} if (pi.value) _pfBuscar(pi.value, true); } }
+};
+
+// ── Buscador propio del pedido en pantalla completa (admin): agrega productos del catálogo sin salir ──
+// Busca igual que el buscador del catálogo (mismos atajos y sinónimos), pero sin los filtros de marca,
+// categoría, ofertas o stock que haya puestos allá. ↑↓ elige, Enter suma 1 unidad, Esc cierra la lista.
+let _pfBuscaTxt = '', _pfBuscaSel = 0, _pfBuscaFoco = false, _pfBuscaRes = [];
+function _pfBuscarEnCatalogo(q){
+  const g = { busqueda, filtroMarca, filtroCategoria, filtroSubgrupo, filtroSoloOfertas, filtroSoloStock, filtroSoloFrecuentes };
+  try {
+    busqueda = q; filtroMarca = 'todas'; filtroCategoria = 'todas'; filtroSubgrupo = 'todas';
+    filtroSoloOfertas = false; filtroSoloStock = false; filtroSoloFrecuentes = false;
+    return _buscarProductosBase();
+  } catch (e) { console.warn('[pf-busca]', e); return []; }
+  finally { busqueda = g.busqueda; filtroMarca = g.filtroMarca; filtroCategoria = g.filtroCategoria; filtroSubgrupo = g.filtroSubgrupo; filtroSoloOfertas = g.filtroSoloOfertas; filtroSoloStock = g.filtroSoloStock; filtroSoloFrecuentes = g.filtroSoloFrecuentes; }
+}
+window._pfBuscar = (q, mantenerSel) => {
+  _pfBuscaTxt = q || '';
+  const box = document.getElementById('pf-busca-res'); if (!box) return;
+  if (!_pfBuscaTxt.trim()) { box.style.display = 'none'; box.innerHTML = ''; _pfBuscaRes = []; return; }
+  _pfBuscaRes = _pfBuscarEnCatalogo(_pfBuscaTxt).slice(0, 8);
+  if (!mantenerSel) _pfBuscaSel = 0;
+  _pfBuscaSel = Math.max(0, Math.min(_pfBuscaSel, _pfBuscaRes.length - 1));
+  if (!_pfBuscaRes.length) { box.innerHTML = `<div style="padding:10px 12px;color:var(--text3);font-size:13px;">No se encontraron productos.</div>`; box.style.display = ''; return; }
+  box.innerHTML = _pfBuscaRes.map((it, i) => {
+    const img = (it.imgs && it.imgs[0]) || it.img;
+    const enPedido = carrito.get(it.s) || 0;
+    const precio = precioDe(it);
+    const stockTxt = it.st ? '<span style="color:#dc2626">Agotado</span>' : '';
+    return `<div class="pf-busca-item${i === _pfBuscaSel ? ' sel' : ''}" onmousedown="event.preventDefault(); _pfAgregar('${escHtml(it.s)}')" onmouseenter="_pfBuscaSel=${i}; document.querySelectorAll('.pf-busca-item').forEach((x,n)=>x.classList.toggle('sel', n===${i}))">
+      <div class="pf-busca-foto">${img ? `<img src="https://drive.google.com/thumbnail?id=${img}&sz=w120" alt="" loading="lazy">` : '🦷'}</div>
+      <div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:800;color:#0284c7;font-family:monospace;">${escHtml(it.s)}</div><div style="font-size:13px;font-weight:700;line-height:1.25;">${escHtml(it.n)}</div></div>
+      <div style="text-align:right;flex-shrink:0;font-size:12px;"><div style="font-weight:800;font-size:13.5px;">${precio ? fmtMoney(precio) : ''}</div>${enPedido ? `<div style="color:#059669;font-weight:700;">En el pedido: ${enPedido}</div>` : stockTxt}</div>
+    </div>`;
+  }).join('') + `<div style="padding:5px 12px;font-size:11px;color:var(--text3);border-top:1px solid var(--border);">↑↓ elegir · Enter agrega 1 unidad (si ya está, suma 1) · Esc cierra</div>`;
+  box.style.display = '';
+  box.querySelector('.pf-busca-item.sel')?.scrollIntoView({ block: 'nearest' });
+};
+window._pfBuscaCerrarSiNoFoco = () => { if (_pfBuscaFoco) return; const box = document.getElementById('pf-busca-res'); if (box) box.style.display = 'none'; };
+window._pfAgregar = (sku) => {
+  if (!sku) return;
+  const antes = carrito.get(sku) || 0;
+  agregarAlCarrito(sku);
+  _pfBuscaFoco = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (document.getElementById('pedido-full-backdrop')) abrirVistaCompletaPedido(true);
+    const pi = document.getElementById('pf-busca'); if (pi) pi.select();
+    const it = catalogoBySku.get(sku), ahora = carrito.get(sku) || 0;
+    if (ahora > antes && typeof showToast === 'function') try { showToast(`✓ ${it ? it.n : sku}${ahora > 1 ? ' · ' + ahora + ' en el pedido' : ''}`); } catch (e) {}
+  }));
+};
+window._pfBuscaTecla = (e, inp) => {
+  const k = e.key;
+  if (k === 'Backspace' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { if (inp.value) { e.preventDefault(); e.stopPropagation(); inp.value = ''; _pfBuscar(''); } return; }
+  if (k === 'Escape') { e.stopPropagation(); e.preventDefault(); if (document.getElementById('pf-busca-res')?.style.display !== 'none' && inp.value) { inp.value = ''; _pfBuscar(''); } else inp.blur(); return; }
+  if (!_pfBuscaRes.length) return;
+  if (k === 'ArrowDown' || k === 'ArrowUp') {
+    e.preventDefault(); e.stopPropagation();
+    _pfBuscaSel = Math.max(0, Math.min(_pfBuscaRes.length - 1, _pfBuscaSel + (k === 'ArrowDown' ? 1 : -1)));
+    document.querySelectorAll('.pf-busca-item').forEach((x, n) => x.classList.toggle('sel', n === _pfBuscaSel));
+    document.querySelector('.pf-busca-item.sel')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (k === 'Enter') { e.preventDefault(); e.stopPropagation(); const it = _pfBuscaRes[_pfBuscaSel]; if (it) _pfAgregar(it.s); }
 };
 
 // Cambiar entre "Pedido" y "Presupuesto" (solo admin), o mostrar/ocultar el total —
@@ -10863,6 +10940,9 @@ document.addEventListener('keydown', (e) => {
   const tag = (el && el.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
   if (el && el.closest && el.closest('.pwfin-backdrop, #zoom-prod-backdrop, #pdf-pedido-drop-overlay')) return;
+  // Con el pedido en pantalla completa abierto, Retroceso lleva a SU buscador
+  const pfb = document.getElementById('pedido-full-backdrop') && document.getElementById('pf-busca');
+  if (pfb) { e.preventDefault(); pfb.focus(); pfb.select(); return; }
   const buscador = document.getElementById('input-busqueda');
   if (!buscador) return;
   e.preventDefault();
@@ -16920,7 +17000,7 @@ function _crearEnvioDentalabDesde(datos) {
     ];
   }
   const transporte = datos.transporte || 'Envíos Dentalab';
-  const _pagoEnvioDefault = datos.pagoEnvio || (typeof _edDefaultPagoEnvio === 'function' ? _edDefaultPagoEnvio(transporte) : '');
+  const _pagoEnvioDefault = (/correo\s*arg/i.test(String(transporte||'')) ? 'origen' : (datos.pagoEnvio || (typeof _edDefaultPagoEnvio === 'function' ? _edDefaultPagoEnvio(transporte) : '')));
   const envioObj = {
     id,
     cliente: datos.cliente,
@@ -16992,6 +17072,9 @@ function edSaveEnvioById(id) {
   edUpdateBadge();
 }
 
+// Correo Argentino: SIEMPRE pago en origen (no se elige, aunque el PDF diga otra cosa)
+function _edEsCorreoArg(t) { return /correo\s*arg/i.test(String(t || '')); }
+function _edPagoDe(e) { if (!e) return null; if (_edEsCorreoArg(e.transporte)) return 'origen'; return e.pagoEnvio || _edDefaultPagoEnvio(e.transporte); }
 function _edDefaultPagoEnvio(transporte) {
   if (!transporte || transporte === 'Envíos Dentalab') return null;
   if (transporte === 'OCA' || transporte === 'Correo Argentino') return 'origen';
@@ -19479,7 +19562,7 @@ function _edFormatEnvioTexto(e) {
   // "Pago en origen/destino" para ese transporte, y tratarlo igual que "origen"
   // a la hora de decidir si corresponde repetir la instrucción de cobro.
   const _esOCA = e.transporte === 'OCA';
-  const _pago = (esEnviosDentalab === false && !_esOCA) ? (e.pagoEnvio || _edDefaultPagoEnvio(e.transporte)) : (_esOCA ? 'origen' : null);
+  const _pago = (esEnviosDentalab === false && !_esOCA) ? (_edPagoDe(e)) : (_esOCA ? 'origen' : null);
   if (esEnviosDentalab === false) {
     if (!_esOCA && _pago) clienteLinea += ` (${_pago === 'origen' ? 'Pago en origen' : 'Pago en destino'})`;
     if (e.tipoEntrega === 'domicilio') clienteLinea += ` (A domicilio)`;
@@ -19805,6 +19888,16 @@ fbListen(ED_FB_PATH, data => {
   });
   _edLastSaveHash = null; // limpiar hash para no bloquear próximos updates
   _edFirebaseReady = true; // Firebase cargó — ahora es seguro escribir
+  // Correo Argentino siempre es pago en origen: corregir los que quedaron guardados distinto
+  try {
+    const _soloLect = (typeof edEsSoloLectura === 'function') && edEsSoloLectura();
+    _edEnvios.forEach(e => {
+      if (_edEsCorreoArg(e.transporte) && e.pagoEnvio !== 'origen') {
+        e.pagoEnvio = 'origen';
+        if (!_soloLect && typeof edSaveEnvioById === 'function') edSaveEnvioById(e.id);
+      }
+    });
+  } catch (err) { console.warn('[correo-origen]', err); }
   edUpdateBadge();
   const panel = document.getElementById('panel-envios-dentalab');
   if (panel && panel.classList.contains('active')) edRenderLista();
@@ -20637,9 +20730,9 @@ function edRenderCardMobile(e, color) {
   // Pago en origen / destino (no aplica a Envíos Dentalab)
   var pagoEnvioHtml = '';
   if (e.transporte && e.transporte !== 'Envíos Dentalab' && e.transporte !== 'OCA') {
-    var _curPagoMob = e.pagoEnvio || _edDefaultPagoEnvio(e.transporte);
+    var _curPagoMob = _edPagoDe(e);
     var _repBloqMob = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
-    var _esRepBloqMob = _repBloqMob.includes((typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '') || edEsSoloLectura();
+    var _esRepBloqMob = _repBloqMob.includes((typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || '') || edEsSoloLectura() || _edEsCorreoArg(e.transporte);
     var _pagoLabelMob = _curPagoMob === 'origen' ? '🚚 Pago en origen' : _curPagoMob === 'destino' ? '🏠 Pago en destino' : '⚠ ¿Pago en destino o en origen?';
     if (_esRepBloqMob) {
       pagoEnvioHtml = '<div class="ed-mob-card-info-row"><span class="icon">💳</span><span style="' + (_curPagoMob?'':'color:#f59e0b;') + '">' + _pagoLabelMob + '</span></div>';
@@ -21486,8 +21579,8 @@ function edRenderCard(e, color) {
               ${e.transporte && !(e.transporte === 'Envíos Dentalab' && ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'].includes(authCurrentUser?.name||'')) ? `<span style="font-size:12px;font-weight:600;color:var(--text);">🚛 ${escHtml(e.transporte)}</span>` : ''}
               ${(e.transporte && e.transporte !== 'Envíos Dentalab' && e.transporte !== 'OCA') ? (() => {
                 const _repBloq = ['Esteban','Mayuri','Dentalab Repartos','Logistica Muñoz', 'Eduardo Lacarra'];
-                const _esRepBloq = _repBloq.includes(authCurrentUser?.name||'') || edEsSoloLectura();
-                const _curPago = e.pagoEnvio || _edDefaultPagoEnvio(e.transporte);
+                const _esRepBloq = _repBloq.includes(authCurrentUser?.name||'') || edEsSoloLectura() || _edEsCorreoArg(e.transporte);
+                const _curPago = _edPagoDe(e);
                 const _pagoLabel = _curPago === 'origen' ? '🚚 Pago en origen' : _curPago === 'destino' ? '🏠 Pago en destino' : '⚠ ¿Pago en destino o en origen?';
                 return _esRepBloq
                   ? `<span style="font-size:11px;font-weight:600;color:${_curPago?'var(--text)':'#f59e0b'};">${_pagoLabel}</span>`
@@ -22944,7 +23037,7 @@ function edGuardarForm(existingId) {
       }
 
       // Guardar con nuevo log
-      const _pagoEnvioEdit = pagoEnvioForm || prev.pagoEnvio || _edDefaultPagoEnvio(transporte);
+      const _pagoEnvioEdit = /correo\s*arg/i.test(String(transporte||'')) ? 'origen' : (pagoEnvioForm || prev.pagoEnvio || _edDefaultPagoEnvio(transporte));
       _edEnvios[idx] = { ...prev, cliente, nroPedido, direccion, tipoEntrega, fecha, horario, repartidorId: reprtId, estado, observaciones: obs, telefono, costoEnvio, cobro: cobroFinal, cobroCustom, montoEfectivo, montoDolares, vendedor, transporte, pagoEnvio: _pagoEnvioEdit, updatedAt: now, estadoLog: newLogFinal, _alertasRepartidor: _alertasNuevas, esCombo, comboItems: esCombo ? comboItems : null };
 
       // ── Caso especial: cambió a Transferencia ──────────────────────────────
@@ -23160,7 +23253,7 @@ function edGuardarForm(existingId) {
         { estado: 'facturado', label: 'Facturado', icon: '🧾', ts: now + 1, autor },
       ];
     }
-    const _pagoEnvioDefault = pagoEnvioForm || _edDefaultPagoEnvio(transporte);
+    const _pagoEnvioDefault = /correo\s*arg/i.test(String(transporte||'')) ? 'origen' : (pagoEnvioForm || _edDefaultPagoEnvio(transporte));
     _edEnvios.push({ id, cliente, nroPedido, direccion, tipoEntrega, fecha, horario, repartidorId: reprtId, estado: estado||'pendiente', observaciones: obs, telefono, costoEnvio, cobro: cobroFinal, cobroCustom, montoEfectivo, montoDolares, vendedor, transporte, pagoEnvio: _pagoEnvioDefault, creadoAt: now, updatedAt: now, creadoPor: autor, estadoLog: _initLog, esCombo, comboItems: esCombo ? comboItems : null });
   }
 
@@ -23611,7 +23704,7 @@ function _crearEnvioDentalabDesde(datos) {
     ];
   }
   const transporte = datos.transporte || 'Envíos Dentalab';
-  const _pagoEnvioDefault = datos.pagoEnvio || (typeof _edDefaultPagoEnvio === 'function' ? _edDefaultPagoEnvio(transporte) : '');
+  const _pagoEnvioDefault = (/correo\s*arg/i.test(String(transporte||'')) ? 'origen' : (datos.pagoEnvio || (typeof _edDefaultPagoEnvio === 'function' ? _edDefaultPagoEnvio(transporte) : '')));
   const envioObj = {
     id,
     cliente: datos.cliente,
@@ -24646,7 +24739,7 @@ async function edEjecutarImportGCal(silencioso = false, _desdeOverride = null, _
         calEventId:   gcalId,
         gcalTitle:    summary,
         telefono:     telefonoGcal || '',
-        pagoEnvio:    pagoEnvioGcal || _edDefaultPagoEnvio(transporte || 'Envíos Dentalab'),
+        pagoEnvio:    /correo\s*arg/i.test(String(transporte||'')) ? 'origen' : (pagoEnvioGcal || _edDefaultPagoEnvio(transporte || 'Envíos Dentalab')),
         estadoLog:    (cobroFinalGcal === 'ya_pago' || cobroFinalGcal === 'solo_entregar') ? [{ estado: 'pago_acreditado', label: 'Pago acreditado', icon: '💳', ts: Date.now(), autor: (typeof authCurrentUser !== 'undefined' && authCurrentUser?.name) || 'Google Calendar' }] : [],
         esCombo:      esComboDetectado,
         comboItems:   esComboDetectado ? comboItemsDetectados : null,
@@ -26541,6 +26634,9 @@ window.edCheckCobroVerificar = edCheckCobroVerificar;
 setTimeout(edCheckCobroVerificar, 5000);
 setInterval(edCheckCobroVerificar, 60 * 60 * 1000);
 
+// Correo Argentino: SIEMPRE pago en origen (no se elige, aunque el PDF diga otra cosa)
+function _edEsCorreoArg(t) { return /correo\s*arg/i.test(String(t || '')); }
+function _edPagoDe(e) { if (!e) return null; if (_edEsCorreoArg(e.transporte)) return 'origen'; return e.pagoEnvio || _edDefaultPagoEnvio(e.transporte); }
 function _edDefaultPagoEnvio(transporte) {
   if (!transporte || transporte === 'Envíos Dentalab') return null;
   if (transporte === 'OCA' || transporte === 'Correo Argentino') return 'origen';
