@@ -26097,14 +26097,31 @@ function edBackupLsSet(val) {
 }
 
 // Obtener o crear la carpeta de backups en Drive
-async function edDriveGetOrCreateFolder(token) {
-  // Buscar carpeta existente
-  const q = encodeURIComponent(`name='${ED_DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+// Mail de la cuenta de Google conectada (para explicar errores de permisos)
+async function edDriveCuentaConectada(token) {
+  try {
+    const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: `Bearer ${token}` } });
+    const d = await r.json();
+    return (d && d.user && d.user.emailAddress) || '';
+  } catch (e) { return ''; }
+}
+function edDriveErrorPermiso(carpeta, cuenta) {
+  return new Error(`la cuenta conectada${cuenta ? ' (' + cuenta + ')' : ''} no tiene permiso para guardar en la carpeta "${carpeta}" de Drive (está como Lector). En Drive, compartile esa carpeta como Editor, o conectá Gmail con la cuenta dueña de la carpeta.`);
+}
+async function edDriveGetOrCreateFolder(token, nombreCarpeta) {
+  const nombre = nombreCarpeta || ED_DRIVE_FOLDER_NAME;
+  // Buscar carpeta existente — se usa una donde la cuenta conectada pueda escribir
+  const q = encodeURIComponent(`name='${nombre}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,ownedByMe,capabilities/canAddChildren)`, {
     headers: { Authorization: `Bearer ${token}` }
   });
   const searchData = await searchRes.json();
-  if (searchData.files && searchData.files.length > 0) return searchData.files[0].id;
+  if (!searchRes.ok) throw new Error('Drive: ' + ((searchData && searchData.error && searchData.error.message) || searchRes.status));
+  const carpetas = (searchData.files || []);
+  const escribible = carpetas.find(c => c.capabilities && c.capabilities.canAddChildren);
+  if (escribible) return escribible.id;
+  // Existe pero es de otra cuenta y acá solo se puede ver → avisar claro (no crear otra carpeta con el mismo nombre)
+  if (carpetas.length) throw edDriveErrorPermiso(nombre, await edDriveCuentaConectada(token));
 
   // Crear carpeta si no existe
   const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
@@ -26145,7 +26162,15 @@ async function edDriveUploadFile(token, folderId, fileName, existingId, jsonCont
     headers: { Authorization: `Bearer ${token}` },
     body: form
   });
-  return res.ok;
+  if (!res.ok) {
+    let detalle = '';
+    try { const d = await res.json(); detalle = (d && d.error && d.error.message) || ''; } catch (e) {}
+    console.error('[edDriveUploadFile]', res.status, detalle);
+    if (res.status === 403 || res.status === 404) throw edDriveErrorPermiso('de backups', await edDriveCuentaConectada(token));
+    if (res.status === 401) throw new Error('la conexión con Google venció. Volvé a conectar Gmail y probá de nuevo.');
+    throw new Error('Drive respondió ' + res.status + (detalle ? ': ' + detalle : ''));
+  }
+  return true;
 }
 
 // Función principal de backup
