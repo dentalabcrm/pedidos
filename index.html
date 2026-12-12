@@ -322,7 +322,8 @@
     background:#fff;color:var(--text);font-family:'DM Sans',sans-serif;
   }
   .filtros-row select:focus{outline:2px solid var(--blue);outline-offset:-1px;background:#fff;}
-  .pf-busca-res{position:absolute;left:16px;right:16px;top:100%;z-index:30;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 32px rgba(0,0,0,.18);max-height:60vh;overflow-y:auto;margin-top:2px;}
+  .pf-fila.pf-oculta{display:none !important;}
+.pf-busca-res{position:absolute;left:16px;right:16px;top:100%;z-index:30;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 32px rgba(0,0,0,.18);max-height:60vh;overflow-y:auto;margin-top:2px;}
 .pf-busca-item{display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--border);}
 .pf-busca-item.sel{background:rgba(2,132,199,.10);}
 .pf-busca-foto{width:42px;height:42px;border-radius:8px;overflow:hidden;background:#f4f6fa;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:.95;}
@@ -6676,6 +6677,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
     const _ep = _envioPedidoActual();
     if (_ep && esAdminCatalogo()) _pedidoEnvioAdmin = { activo: true, tipo: _SEYI_A_TIPO[_ep.seyi] || 'Envío a domicilio', costo: _ep.monto, editando: false, seyi: _ep.seyi };
     _pedidoEditandoPrecioSku = null;
+    _pfBuscaTxt = '';
   }
   document.getElementById('pedido-full-backdrop')?.remove();
   if (!carrito.size) return;
@@ -6735,7 +6737,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
       medioPagoDetalle = '';
     }
     return `
-      <div style="display:flex;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--border);">
+      <div class="pf-fila" data-pf-sku="${escHtml(sku)}" style="display:flex;gap:14px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--border);">
         ${flechasOrden}
         <div class="pf-foto" style="width:88px;height:88px;flex-shrink:0;border-radius:12px;overflow:hidden;">${foto}</div>
         <div style="flex:1;min-width:0;">
@@ -6845,9 +6847,10 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
         ${_presuHayMensajeEnvio() ? `<button onclick="presuAbrirMensajeEnvio()" title="Mensaje para confirmarle el envío al cliente (Envío Dentalab detectado en el PDF)" style="padding:5px 10px;background:#10b981;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📲 Mensaje al cliente</button>` : ''}
       </div>` : ''}
       ${esAdmin ? `<div id="pf-busca-wrap" style="position:relative;padding:8px 16px 4px;">
-        <input id="pf-busca" type="text" autocomplete="off" spellcheck="false" value="${escHtml(_pfBuscaTxt)}" placeholder="🔎 Agregar producto: nombre o SKU   (Retroceso: venir acá · Shift+Retroceso: borrar · ↑↓ Enter: agregar)"
+        <input id="pf-busca" type="text" autocomplete="off" spellcheck="false" value="${escHtml(_pfBuscaTxt)}" placeholder="🔎 Buscar en este presupuesto: nombre o SKU   (Retroceso: venir acá · Shift+Retroceso: borrar · Enter: ir a la cantidad)"
           oninput="_pfBuscar(this.value)" onkeydown="_pfBuscaTecla(event, this)" onfocus="_pfBuscaFoco = true; if (this.value) _pfBuscar(this.value)" onblur="_pfBuscaFoco = false; setTimeout(_pfBuscaCerrarSiNoFoco, 150)"
           style="width:100%;box-sizing:border-box;border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px;background:var(--panel);color:var(--text);font-family:inherit;">
+        <div id="pf-busca-info" style="display:none;font-size:12px;color:var(--text3);margin-top:5px;"></div>
         <div id="pf-busca-res" class="pf-busca-res" style="display:none;"></div>
       </div>` : ''}
       <div id="pedido-full-body" style="overflow-y:auto;padding:4px 16px;flex:1;">${_pedidoFullAmplio ? `<div class="pf-cols" style="column-width:480px;column-gap:28px;">${filas}</div>` : filas}</div>
@@ -6913,7 +6916,8 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
   _pfColsAjustar();
   bd.addEventListener('click', e => { if (e.target === bd) bd.remove(); });
   // Si se estaba usando el buscador propio, sigue ahí (con lo escrito y la lista abierta) después de redibujar
-  if (_pfBuscaFoco) { const pi = document.getElementById('pf-busca'); if (pi) { pi.focus(); const n = pi.value.length; try { pi.setSelectionRange(n, n); } catch (e) {} if (pi.value) _pfBuscar(pi.value, true); } }
+  if (_pfBuscaTxt) _pfBuscar(_pfBuscaTxt, true);
+  if (_pfBuscaFoco) { const pi = document.getElementById('pf-busca'); if (pi) { pi.focus(); const n = pi.value.length; try { pi.setSelectionRange(n, n); } catch (e) {} } }
 };
 
 // ── Buscador propio del pedido en pantalla completa (admin): agrega productos del catálogo sin salir ──
@@ -6929,28 +6933,66 @@ function _pfBuscarEnCatalogo(q){
   } catch (e) { console.warn('[pf-busca]', e); return []; }
   finally { busqueda = g.busqueda; filtroMarca = g.filtroMarca; filtroCategoria = g.filtroCategoria; filtroSubgrupo = g.filtroSubgrupo; filtroSoloOfertas = g.filtroSoloOfertas; filtroSoloStock = g.filtroSoloStock; filtroSoloFrecuentes = g.filtroSoloFrecuentes; }
 }
+// Filtra los renglones del presupuesto: deja a la vista solo los productos que coinciden
+// (misma búsqueda que el catálogo: SKU, nombre, atajos). Si ninguno del presupuesto coincide,
+// ofrece agregarlo desde el catálogo.
+function _pfCoincidenEnPedido(q){
+  const txt = String(q || '').trim().toLowerCase();
+  const enCat = new Set(_pfBuscarEnCatalogo(q).map(it => it.s));
+  const set = new Set();
+  for (const sku of carrito.keys()) {
+    const it = catalogoBySku.get(sku);
+    if (enCat.has(sku) || String(sku).toLowerCase().includes(txt) || (it && String(it.n || '').toLowerCase().includes(txt))) set.add(sku);
+  }
+  return set;
+}
 window._pfBuscar = (q, mantenerSel) => {
   _pfBuscaTxt = q || '';
-  const box = document.getElementById('pf-busca-res'); if (!box) return;
-  if (!_pfBuscaTxt.trim()) { box.style.display = 'none'; box.innerHTML = ''; _pfBuscaRes = []; return; }
+  const filas = [...document.querySelectorAll('#pedido-full-body .pf-fila')];
+  const box = document.getElementById('pf-busca-res'), info = document.getElementById('pf-busca-info');
+  const ocultarLista = () => { if (box) { box.style.display = 'none'; box.innerHTML = ''; } _pfBuscaRes = []; };
+  if (!_pfBuscaTxt.trim()) {
+    filas.forEach(f => f.classList.remove('pf-oculta'));
+    if (info) info.style.display = 'none';
+    ocultarLista(); return;
+  }
+  const ok = _pfCoincidenEnPedido(_pfBuscaTxt);
+  let vis = 0;
+  filas.forEach(f => { const si = ok.has(f.dataset.pfSku); f.classList.toggle('pf-oculta', !si); if (si) vis++; });
+  if (vis) {
+    ocultarLista();
+    if (info) { info.style.display = ''; info.innerHTML = `Mostrando <b>${vis}</b> de ${filas.length} productos del presupuesto · Enter: ir a la cantidad · Shift+Retroceso: ver todos`; }
+    return;
+  }
+  // No está en el presupuesto → opción de agregarlo desde el catálogo
+  if (info) { info.style.display = ''; info.innerHTML = `<b style="color:#d97706">No está en este presupuesto.</b> Podés agregarlo desde el catálogo:`; }
+  if (!box) return;
   _pfBuscaRes = _pfBuscarEnCatalogo(_pfBuscaTxt).slice(0, 8);
   if (!mantenerSel) _pfBuscaSel = 0;
   _pfBuscaSel = Math.max(0, Math.min(_pfBuscaSel, _pfBuscaRes.length - 1));
-  if (!_pfBuscaRes.length) { box.innerHTML = `<div style="padding:10px 12px;color:var(--text3);font-size:13px;">No se encontraron productos.</div>`; box.style.display = ''; return; }
+  if (!_pfBuscaRes.length) { box.innerHTML = `<div style="padding:10px 12px;color:var(--text3);font-size:13px;">Tampoco está en el catálogo.</div>`; box.style.display = ''; return; }
   box.innerHTML = _pfBuscaRes.map((it, i) => {
     const img = (it.imgs && it.imgs[0]) || it.img;
-    const enPedido = carrito.get(it.s) || 0;
     const precio = precioDe(it);
     const stockTxt = it.st ? '<span style="color:#dc2626">Agotado</span>' : '';
     return `<div class="pf-busca-item${i === _pfBuscaSel ? ' sel' : ''}" onmousedown="event.preventDefault(); _pfAgregar('${escHtml(it.s)}')" onmouseenter="_pfBuscaSel=${i}; document.querySelectorAll('.pf-busca-item').forEach((x,n)=>x.classList.toggle('sel', n===${i}))">
       <div class="pf-busca-foto">${img ? `<img src="https://drive.google.com/thumbnail?id=${img}&sz=w120" alt="" loading="lazy">` : '🦷'}</div>
       <div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:800;color:#0284c7;font-family:monospace;">${escHtml(it.s)}</div><div style="font-size:13px;font-weight:700;line-height:1.25;">${escHtml(it.n)}</div></div>
-      <div style="text-align:right;flex-shrink:0;font-size:12px;"><div style="font-weight:800;font-size:13.5px;">${precio ? fmtMoney(precio) : ''}</div>${enPedido ? `<div style="color:#059669;font-weight:700;">En el pedido: ${enPedido}</div>` : stockTxt}</div>
+      <div style="text-align:right;flex-shrink:0;font-size:12px;"><div style="font-weight:800;font-size:13.5px;">${precio ? fmtMoney(precio) : ''}</div>${stockTxt}</div>
     </div>`;
-  }).join('') + `<div style="padding:5px 12px;font-size:11px;color:var(--text3);border-top:1px solid var(--border);">↑↓ elegir · Enter agrega 1 unidad (si ya está, suma 1) · Esc cierra</div>`;
+  }).join('') + `<div style="padding:5px 12px;font-size:11px;color:var(--text3);border-top:1px solid var(--border);">↑↓ elegir · Enter lo agrega al presupuesto · Esc cierra</div>`;
   box.style.display = '';
   box.querySelector('.pf-busca-item.sel')?.scrollIntoView({ block: 'nearest' });
 };
+// Enter con el presupuesto filtrado: va directo a la cantidad del primer producto que quedó a la vista
+function _pfIrACantidad(){
+  const fila = [...document.querySelectorAll('#pedido-full-body .pf-fila')].find(f => !f.classList.contains('pf-oculta'));
+  if (!fila) return false;
+  fila.scrollIntoView({ block: 'nearest' });
+  const ce = fila.querySelector('.cant-ed'), inp = ce && ce.querySelector('input');
+  if (inp) { ce.classList.add('activo'); inp.focus(); inp.select(); }
+  return true;
+}
 window._pfBuscaCerrarSiNoFoco = () => { if (_pfBuscaFoco) return; const box = document.getElementById('pf-busca-res'); if (box) box.style.display = 'none'; };
 window._pfAgregar = (sku) => {
   if (!sku) return;
@@ -6959,7 +7001,7 @@ window._pfAgregar = (sku) => {
   _pfBuscaFoco = true;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (document.getElementById('pedido-full-backdrop')) abrirVistaCompletaPedido(true);
-    const pi = document.getElementById('pf-busca'); if (pi) pi.select();
+    const pi = document.getElementById('pf-busca'); if (pi) { pi.focus(); pi.select(); }
     const it = catalogoBySku.get(sku), ahora = carrito.get(sku) || 0;
     if (ahora > antes && typeof showToast === 'function') try { showToast(`✓ ${it ? it.n : sku}${ahora > 1 ? ' · ' + ahora + ' en el pedido' : ''}`); } catch (e) {}
   }));
@@ -6967,7 +7009,8 @@ window._pfAgregar = (sku) => {
 window._pfBuscaTecla = (e, inp) => {
   const k = e.key;
   if (k === 'Backspace' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { if (inp.value) { e.preventDefault(); e.stopPropagation(); inp.value = ''; _pfBuscar(''); } return; }
-  if (k === 'Escape') { e.stopPropagation(); e.preventDefault(); if (document.getElementById('pf-busca-res')?.style.display !== 'none' && inp.value) { inp.value = ''; _pfBuscar(''); } else inp.blur(); return; }
+  if (k === 'Escape') { e.stopPropagation(); e.preventDefault(); if (inp.value) { inp.value = ''; _pfBuscar(''); } else inp.blur(); return; }
+  if (k === 'Enter' && !_pfBuscaRes.length) { e.preventDefault(); e.stopPropagation(); _pfIrACantidad(); return; }
   if (!_pfBuscaRes.length) return;
   if (k === 'ArrowDown' || k === 'ArrowUp') {
     e.preventDefault(); e.stopPropagation();
