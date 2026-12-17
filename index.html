@@ -26163,9 +26163,12 @@ async function edDriveUploadFile(token, folderId, fileName, existingId, jsonCont
     body: form
   });
   if (!res.ok) {
-    let detalle = '';
-    try { const d = await res.json(); detalle = (d && d.error && d.error.message) || ''; } catch (e) {}
-    console.error('[edDriveUploadFile]', res.status, detalle);
+    let detalle = '', motivo = '';
+    try { const d = await res.json(); detalle = (d && d.error && d.error.message) || ''; motivo = (d && d.error && d.error.errors && d.error.errors[0] && d.error.errors[0].reason) || ''; } catch (e) {}
+    console.error('[edDriveUploadFile]', res.status, motivo, detalle);
+    const low = (motivo + ' ' + detalle).toLowerCase();
+    if (/insufficient.*scope|scope_insufficient/.test(low)) throw new Error('la cuenta conectada no dio permiso de Drive. Desconectá Gmail, volvé a conectarlo y en la pantalla de Google tildá también el permiso de Google Drive.');
+    if (/storagequotaexceeded|quota/.test(low)) throw new Error('el Drive de la cuenta conectada está lleno. Liberá espacio y probá de nuevo.');
     if (res.status === 403 || res.status === 404) throw edDriveErrorPermiso('de backups', await edDriveCuentaConectada(token));
     if (res.status === 401) throw new Error('la conexión con Google venció. Volvé a conectar Gmail y probá de nuevo.');
     throw new Error('Drive respondió ' + res.status + (detalle ? ': ' + detalle : ''));
@@ -29334,5 +29337,21 @@ _invTemaBoton();
 })();
 </script>
 
+<style>#yqc-c-nombre,#yqc-c-razon,#clie-nombre,#clie-razon{text-transform:uppercase;}#yqc-c-nombre::placeholder,#yqc-c-razon::placeholder,#clie-nombre::placeholder,#clie-razon::placeholder{text-transform:none;}</style>
+<script>
+// Nombre y Razón Social del cliente: se escriben en MAYÚSCULA mientras se tipea (panel de cliente de Yiqi)
+(function(){
+  const IDS = new Set(['yqc-c-nombre', 'yqc-c-razon', 'clie-nombre', 'clie-razon']);
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el || !IDS.has(el.id) || e.isComposing) return;
+    const v = el.value, up = v.toUpperCase();
+    if (v === up) return;
+    const a = el.selectionStart, b = el.selectionEnd;
+    el.value = up;
+    try { el.setSelectionRange(a, b); } catch (err) {}
+  }, true);
+})();
+</script>
 </body>
 </html>
