@@ -12491,7 +12491,7 @@ document.addEventListener('keydown', (e) => {
         ${fila('Observaciones', '<textarea id="yqc-c-obs" style="margin-top:0;min-height:48px"></textarea>')}
         <div class="yqc-sec">📍 Ubicación</div>
         ${fila('País', '<input value="Argentina" readonly>')}
-        ${fila('Provincia / Estado*', `<select id="yqc-c-prov">${opts(PROV_OPC, provId)}</select>`)}
+        ${fila('Provincia / Estado', `<select id="yqc-c-prov">${opts(PROV_OPC, provId)}</select>`)}
         <div id="yqc-c-dup"></div>`,
         `<span></span><span style="display:flex;gap:8px"><button class="yqc-btn sec" id="yqc-c-cancel">Cancelar</button><button class="yqc-btn violeta" id="yqc-c-go">📤 Crear en Yiqi</button></span>`);
       bd.classList.add('yqc-crm');
@@ -12598,7 +12598,7 @@ document.addEventListener('keydown', (e) => {
     const d = leerFormCliente();
     if (!d.CLIE_NOMBRE) { toast('⚠ El nombre es obligatorio', 'warn'); $('yqc-c-nombre').focus(); return; }
     if (!d.CLIE_CUIT) { toast('⚠ El CUIT / Documento es obligatorio', 'warn'); $('yqc-c-cuit').focus(); return; }
-    if (!d.PROV_ID_PROV) { toast('⚠ La provincia es obligatoria', 'warn'); $('yqc-c-prov').focus(); return; }
+    if (d.PROV_ID_PROV == null) delete d.PROV_ID_PROV; // provincia opcional: si no se eligió, no se manda
     const btn = $('yqc-c-go'); btn.disabled = true; btn.textContent = '🔍 Revisando duplicados…';
     try {
       const cols = [{ field: 'CLIE_NOMBRE', title: 'Nombre' }, { field: 'CLIE_CUIT', title: 'CUIT' }];
