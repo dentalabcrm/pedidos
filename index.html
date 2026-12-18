@@ -22245,6 +22245,15 @@ function edBorrarEstadoLog(id, ts, estado) {
   newLog.splice(entradaIdx, 1);
   _edEnvios[idx].estadoLog = newLog;
   _edEnvios[idx].updatedAt = Date.now();
+  // Si se borró el estado en el que estaba el envío (ej. Facturado), el envío vuelve al último estado
+  // que quede en el historial, o a Pendiente. Si no, seguía "trabado" en ese estado y no aparecían
+  // los botones (por ejemplo, el de Facturado).
+  if (_edEnvios[idx].estado === estado) {
+    const _ids = (typeof ED_ESTADOS !== 'undefined' ? ED_ESTADOS : []).map(s => s.id);
+    const _ult = [...newLog].filter(s => !s.esNotaEdicion && _ids.includes(s.estado) && !(s.estado === 'no_entregado' && s.esReprogramado))
+      .sort((a, b) => (a.ts || 0) - (b.ts || 0)).pop();
+    _edEnvios[idx].estado = _ult ? _ult.estado : 'pendiente';
+  }
   // Si se borra a mano Facturado o Pago acreditado, el marcado automático (Yiqi) no lo vuelve a poner
   if (estado === 'facturado' || estado === 'pago_acreditado') {
     _edEnvios[idx].autoBloqueo = Object.assign({}, _edEnvios[idx].autoBloqueo, { [estado]: true });
