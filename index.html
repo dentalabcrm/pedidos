@@ -19796,6 +19796,10 @@ function edLoadEnvios() {
 }
 let _edIgnoreNextFbUpdate = false;
 
+// Envío que muestra "🚚 Asignar Transportista": listo (facturado / pago OK), sin repartidor y sin "Dejar en pendiente"
+function _edEsAsignarTransp(e) {
+  try { return !!e && !e.repartidorId && !e.enPausa && e.estado !== 'en_camino' && e.estado !== 'cancelado' && e.estado !== 'entregado' && typeof edEsListo === 'function' && edEsListo(e); } catch (err) { return false; }
+}
 function edEsListo(e) {
   const tieneF = (e.estadoLog || []).some(s => s.estado === 'facturado');
   const tieneP = (e.estadoLog || []).some(s => s.estado === 'pago_acreditado');
@@ -21238,7 +21242,11 @@ function edRenderLista() {
       if (aEnt !== bEnt) return aEnt - bEnt;
       const aCan = a.estado === 'cancelado' ? 1 : 0;
       const bCan = b.estado === 'cancelado' ? 1 : 0;
-      return aCan - bCan;
+      if (aCan !== bCan) return aCan - bCan;
+      // "🚚 Asignar Transportista" (listo y sin repartidor) va por encima de los pendientes, aunque haya orden manual
+      const aAsig = _edEsAsignarTransp(a) ? 0 : 1;
+      const bAsig = _edEsAsignarTransp(b) ? 0 : 1;
+      return aAsig - bAsig;
     });
     }
     const _visiblesD = [];
@@ -23079,9 +23087,27 @@ function edGuardarForm(existingId) {
         }
       }
 
+      // ── Me equivoqué con "Entregado": si estaba Entregado y desde Editar se pone "No entregado",
+      // el envío vuelve a "🚚 Asignar Transportista" (igual que No entregado + Reprogramar):
+      // se sacan del historial los pasos de la entrega (asignación, en camino, entregado…), se quita
+      // el transportista y queda en Pendiente. Facturado y Pago acreditado se conservan.
+      let _reprtFinal = reprtId, _estadoFinal = estado;
+      if (estado === 'no_entregado' && prev.estado === 'entregado') {
+        const _operativos = ['en_camino','no_responde','no_entregado','entregado','cobrado','asignacion','asignado'];
+        newLogFinal = newLogFinal.filter(s => !_operativos.includes(s.estado));
+        newLogFinal.push({ estado: 'vuelto_asignar', label: 'Corregido: no se entregó — vuelve a Asignar Transportista', icon: '↩️', ts: now, autor, esNotaEdicion: true });
+        _estadoFinal = 'pendiente';
+        _reprtFinal = null;
+        // Que siga contando como listo: Facturado / Pago acreditado posteriores a todo el historial
+        const _tsMax = Math.max(now, ...newLogFinal.map(s => s.ts || 0)) + 10;
+        const _tenia = id => (prev.estadoLog || []).some(s => s.estado === id);
+        if (_tenia('facturado')) { newLogFinal = newLogFinal.filter(s => s.estado !== 'facturado'); newLogFinal.push({ estado: 'facturado', label: 'Facturado', icon: '🧾', ts: _tsMax, autor }); }
+        if (_tenia('pago_acreditado')) { newLogFinal = newLogFinal.filter(s => s.estado !== 'pago_acreditado'); newLogFinal.push({ estado: 'pago_acreditado', label: 'Pago acreditado', icon: '💳', ts: _tsMax + 1, autor }); }
+      }
+
       // Guardar con nuevo log
       const _pagoEnvioEdit = /correo\s*arg/i.test(String(transporte||'')) ? 'origen' : (pagoEnvioForm || prev.pagoEnvio || _edDefaultPagoEnvio(transporte));
-      _edEnvios[idx] = { ...prev, cliente, nroPedido, direccion, tipoEntrega, fecha, horario, repartidorId: reprtId, estado, observaciones: obs, telefono, costoEnvio, cobro: cobroFinal, cobroCustom, montoEfectivo, montoDolares, vendedor, transporte, pagoEnvio: _pagoEnvioEdit, updatedAt: now, estadoLog: newLogFinal, _alertasRepartidor: _alertasNuevas, esCombo, comboItems: esCombo ? comboItems : null };
+      _edEnvios[idx] = { ...prev, cliente, nroPedido, direccion, tipoEntrega, fecha, horario, repartidorId: _reprtFinal, estado: _estadoFinal, observaciones: obs, telefono, costoEnvio, cobro: cobroFinal, cobroCustom, montoEfectivo, montoDolares, vendedor, transporte, pagoEnvio: _pagoEnvioEdit, updatedAt: now, estadoLog: newLogFinal, _alertasRepartidor: _alertasNuevas, esCombo, comboItems: esCombo ? comboItems : null };
 
       // ── Caso especial: cambió a Transferencia ──────────────────────────────
       const ahoraTransferencia = (cobroFinal === 'transferencia' || cobroFinal === 'tarjeta');
