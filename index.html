@@ -11375,6 +11375,14 @@ document.addEventListener('keydown', (e) => {
     let monto = 0;
     filasServicio.forEach(m => { monto += aNum(m[m.length - 1]); }); // última columna: Neto c/dto
     if (!(monto > 0)) return null;
+    // Factura A: los servicios figuran en Neto, SIN IVA (en B/consumidor final el Neto ya trae el IVA).
+    // Se reconoce por la condición frente al IVA del cliente o por un renglón de IVA en los totales,
+    // y se le suma el 21% para que el envío quede con el valor final que se le cobra al cliente.
+    const _todo = lines.map(l => String(l).replace(/\t/g, ' '));
+    const _esA = _todo.some(l => /condici[oó]n\s+frente\s+al\s+iva\s*:?\s*(iva\s+)?responsable\s+inscripto/i.test(l))
+      || _todo.some(l => /(^|\s)(i\.?v\.?a\.?)\s*(\(?\s*)?(21|10[.,]5)\s*%?/i.test(l) && !/condici[oó]n|incluido/i.test(l))
+      || _todo.some(l => /tipo\s+de\s+factura\s*:?\s*a\b|factura\s+["“]?a["”]?\s*$/i.test(l));
+    if (_esA) monto = monto * 1.21;
     const t = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const nombres = window._SEYI_NOMBRES || {};
     // primero, el nombre exacto de algún servicio de Yiqi; si no, por palabras
