@@ -1026,6 +1026,23 @@ try {
 
 let catalogo = [];
 let catalogoBySku = new Map();
+// ── Productos SIN SKU (admin): productos que no están en el catálogo. En el pedido figuran como
+// "888" (888, 888-2, 888-3…) y al cargarse en Yiqi van con SKU 888 y el nombre en "Texto adicional".
+const LS_SIN_SKU = 'dentalab_productos_sin_sku_v1';
+let _productosSinSku = {};
+try { _productosSinSku = JSON.parse(localStorage.getItem(LS_SIN_SKU) || '{}') || {}; } catch (e) { _productosSinSku = {}; }
+// Los de más de 60 días se olvidan (para no acumular); los que siguen en un pedido abierto se renuevan al usarse
+try { const _lim = Date.now() - 60 * 864e5; Object.keys(_productosSinSku).forEach(k => { if ((_productosSinSku[k].ts || 0) < _lim) delete _productosSinSku[k]; }); } catch (e) {}
+function _sinSkuGuardar(){ try { localStorage.setItem(LS_SIN_SKU, JSON.stringify(_productosSinSku)); } catch (e) {} }
+function _sinSkuItem(key, d){
+  const p = Math.round((Number(d.precio) || 0) * 100) / 100;
+  return { s: key, n: String(d.n || 'Producto sin SKU'), p1: p, p2: p, p3: p, p4: p, imgs: [], sb: true, g: 'Sin SKU', _sinSku: true };
+}
+function _sinSkuInyectar(){
+  Object.keys(_productosSinSku).forEach(k => { if (!catalogoBySku.has(k) || catalogoBySku.get(k)._sinSku) catalogoBySku.set(k, _sinSkuItem(k, _productosSinSku[k])); });
+}
+function esSinSku(sku){ const it = catalogoBySku.get(sku); return !!(it && it._sinSku); }
+_sinSkuInyectar();
 let _catalogoActualizadoAt = 0; // marca de tiempo de la última publicación del CRM que ya tenemos cargada
 let listaActiva = null; // 'p1' (Contado -10%) | 'p2' (Tarjeta 1 pago)
 let medioPagoContado = null; // 'efectivo' | 'debito' | 'transferencia' (solo si listaActiva === 'p1')
@@ -4591,6 +4608,7 @@ async function cargarCatalogo(){
       if (_SIEMPRE_STOCK_A_CONFIRMAR.has(String(it.s || '')) && !it.st) it.sb = true;
     });
     catalogo.forEach(it => catalogoBySku.set(it.s, it));
+    try { _sinSkuInyectar(); } catch (e) {}
     if (!_catalogoOffline) try {
       const snapTextos = await _conTiempo(db.ref('dentalab/textos_catalogo').once('value'), 10000);
       Object.assign(_textosCatalogo, snapTextos.val() || {});
@@ -6847,9 +6865,12 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
         ${_presuHayMensajeEnvio() ? `<button onclick="presuAbrirMensajeEnvio()" title="Mensaje para confirmarle el envío al cliente (Envío Dentalab detectado en el PDF)" style="padding:5px 10px;background:#10b981;border:none;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">📲 Mensaje al cliente</button>` : ''}
       </div>` : ''}
       ${esAdmin ? `<div id="pf-busca-wrap" style="position:relative;padding:8px 16px 4px;">
+        <div style="display:flex;gap:8px;align-items:stretch;">
         <input id="pf-busca" type="text" autocomplete="off" spellcheck="false" value="${escHtml(_pfBuscaTxt)}" placeholder="🔎 Buscar en este presupuesto: nombre o SKU   (Retroceso: venir acá · Shift+Retroceso: borrar · Enter: ir a la cantidad)"
           oninput="_pfBuscar(this.value)" onkeydown="_pfBuscaTecla(event, this)" onfocus="_pfBuscaFoco = true; if (this.value) _pfBuscar(this.value)" onblur="_pfBuscaFoco = false; setTimeout(_pfBuscaCerrarSiNoFoco, 150)"
-          style="width:100%;box-sizing:border-box;border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px;background:var(--panel);color:var(--text);font-family:inherit;">
+          style="flex:1;min-width:0;box-sizing:border-box;border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px;background:var(--panel);color:var(--text);font-family:inherit;">
+        <button type="button" onclick="abrirSinSku()" title="Agregar un producto que no está en el catálogo (va a Yiqi con SKU 888 y el nombre en Texto adicional)" style="flex-shrink:0;border:1.5px dashed #7c3aed;background:transparent;color:#7c3aed;border-radius:10px;padding:0 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;">✦ Sin SKU</button>
+        </div>
         <div id="pf-busca-info" style="display:none;font-size:12px;color:var(--text3);margin-top:5px;"></div>
         <div id="pf-busca-res" class="pf-busca-res" style="display:none;"></div>
       </div>` : ''}
@@ -6970,7 +6991,8 @@ window._pfBuscar = (q, mantenerSel) => {
   _pfBuscaRes = _pfBuscarEnCatalogo(_pfBuscaTxt).slice(0, 8);
   if (!mantenerSel) _pfBuscaSel = 0;
   _pfBuscaSel = Math.max(0, Math.min(_pfBuscaSel, _pfBuscaRes.length - 1));
-  if (!_pfBuscaRes.length) { box.innerHTML = `<div style="padding:10px 12px;color:var(--text3);font-size:13px;">Tampoco está en el catálogo.</div>`; box.style.display = ''; return; }
+  const _sinSkuOpc = `<div class="pf-busca-item" onmousedown="event.preventDefault(); abrirSinSku(document.getElementById('pf-busca')?.value || '')" style="color:#7c3aed;font-weight:700;font-size:13px;">✦ Agregarlo como producto sin SKU (888)…</div>`;
+  if (!_pfBuscaRes.length) { box.innerHTML = `<div style="padding:10px 12px;color:var(--text3);font-size:13px;">Tampoco está en el catálogo.</div>` + _sinSkuOpc; box.style.display = ''; return; }
   box.innerHTML = _pfBuscaRes.map((it, i) => {
     const img = (it.imgs && it.imgs[0]) || it.img;
     const precio = precioDe(it);
@@ -6980,9 +7002,61 @@ window._pfBuscar = (q, mantenerSel) => {
       <div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:800;color:#0284c7;font-family:monospace;">${escHtml(it.s)}</div><div style="font-size:13px;font-weight:700;line-height:1.25;">${escHtml(it.n)}</div></div>
       <div style="text-align:right;flex-shrink:0;font-size:12px;"><div style="font-weight:800;font-size:13.5px;">${precio ? fmtMoney(precio) : ''}</div>${stockTxt}</div>
     </div>`;
-  }).join('') + `<div style="padding:5px 12px;font-size:11px;color:var(--text3);border-top:1px solid var(--border);">↑↓ elegir · Enter lo agrega al presupuesto · Esc cierra</div>`;
+  }).join('') + _sinSkuOpc + `<div style="padding:5px 12px;font-size:11px;color:var(--text3);border-top:1px solid var(--border);">↑↓ elegir · Enter lo agrega al presupuesto · Esc cierra</div>`;
   box.style.display = '';
   box.querySelector('.pf-busca-item.sel')?.scrollIntoView({ block: 'nearest' });
+};
+// ── Modal "Agregar producto sin SKU" (admin) ──
+window.abrirSinSku = (nombrePre) => {
+  if (typeof esAdminCatalogo === 'function' && !esAdminCatalogo()) return;
+  document.getElementById('sinsku-bd')?.remove();
+  const bd = document.createElement('div'); bd.id = 'sinsku-bd';
+  bd.style.cssText = 'position:fixed;inset:0;z-index:100050;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+  const inp = 'width:100%;box-sizing:border-box;border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14px;background:var(--panel);color:var(--text);font-family:inherit;';
+  const lab = 'display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin:0 0 5px;';
+  bd.innerHTML = `<div style="background:var(--card,#fff);color:var(--text);border:1px solid var(--border);border-radius:16px;width:100%;max-width:440px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:inherit;">
+    <div style="font-size:17px;font-weight:800;margin-bottom:6px;">✦ Agregar producto sin SKU</div>
+    <div style="font-size:12.5px;color:var(--text3);margin-bottom:16px;line-height:1.4;">Para un producto que no está en el catálogo. En Yiqi se carga con SKU <b>888</b> y el nombre en <b>Texto adicional</b>.</div>
+    <label style="${lab}">Nombre del producto *</label>
+    <input id="sinsku-n" style="${inp}" placeholder="Ej: Ionómero Vitro Fil LC 13g" value="${escHtml(String(nombrePre || '').trim())}">
+    <div style="display:flex;gap:12px;margin-top:14px;">
+      <div style="flex:1;"><label style="${lab}">Precio unitario *</label><input id="sinsku-p" inputmode="decimal" style="${inp}" placeholder="0"></div>
+      <div style="width:110px;"><label style="${lab}">Cantidad</label><input id="sinsku-q" inputmode="numeric" style="${inp}" value="1"></div>
+    </div>
+    <div style="font-size:11.5px;color:var(--text3);margin-top:8px;">Precio final, con IVA (el que se le cobra al cliente).</div>
+    <div id="sinsku-err" style="color:#dc2626;font-size:12.5px;font-weight:700;min-height:16px;margin-top:8px;"></div>
+    <div style="display:flex;gap:10px;margin-top:6px;">
+      <button type="button" id="sinsku-ok" style="flex:1;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:800;background:#7c3aed;color:#fff;cursor:pointer;font-family:inherit;">+ Agregar al pedido</button>
+      <button type="button" id="sinsku-x" style="border:1px solid var(--border);border-radius:12px;padding:12px 18px;font-size:14px;font-weight:700;background:transparent;color:var(--text);cursor:pointer;font-family:inherit;">Cancelar</button>
+    </div></div>`;
+  document.body.appendChild(bd);
+  const $i = id => document.getElementById(id);
+  const cerrar = () => bd.remove();
+  const ok = () => {
+    const n = $i('sinsku-n').value.trim().toUpperCase();
+    const precio = Number(String($i('sinsku-p').value).replace(/\$|\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    const qty = Math.max(1, parseInt($i('sinsku-q').value, 10) || 1);
+    if (!n) { $i('sinsku-err').textContent = 'Escribí el nombre del producto.'; $i('sinsku-n').focus(); return; }
+    if (!(precio > 0)) { $i('sinsku-err').textContent = 'Escribí el precio unitario.'; $i('sinsku-p').focus(); return; }
+    let key = '888', k = 1;
+    // Clave libre: ni en el pedido, ni usada por otro producto sin SKU guardado (puede estar en otra pestaña), ni del catálogo
+    while (carrito.has(key) || _productosSinSku[key] || (catalogoBySku.has(key) && !catalogoBySku.get(key)._sinSku)) { k++; key = '888-' + k; }
+    _productosSinSku[key] = { n, precio, ts: Date.now() };
+    _sinSkuGuardar(); _sinSkuInyectar();
+    carrito.set(key, qty);
+    try { if (typeof _preciosManualesCarrito !== 'undefined') _preciosManualesCarrito.delete(key); } catch (e) {}
+    cerrar();
+    try { renderCarrito(); } catch (e) {}
+    try { if (typeof _guardarCarritoLS === 'function') _guardarCarritoLS(); } catch (e) {}
+    const pi = document.getElementById('pf-busca'); if (pi) { pi.value = ''; if (typeof _pfBuscar === 'function') _pfBuscar(''); }
+    if (document.getElementById('pedido-full-backdrop')) { try { abrirVistaCompletaPedido(true); } catch (e) {} }
+    try { showToast(`✓ ${n} agregado (SKU 888)`); } catch (e) {}
+  };
+  $i('sinsku-ok').onclick = ok; $i('sinsku-x').onclick = cerrar;
+  bd.addEventListener('click', e => { if (e.target === bd) cerrar(); });
+  bd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') cerrar(); if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+  bd.addEventListener('input', e => { if (e.target.id === 'sinsku-n') { const a = e.target.selectionStart, b = e.target.selectionEnd; e.target.value = e.target.value.toUpperCase(); try { e.target.setSelectionRange(a, b); } catch (x) {} } });
+  setTimeout(() => { const f = $i(nombrePre ? 'sinsku-p' : 'sinsku-n'); f.focus(); f.select && f.select(); }, 30);
 };
 // Enter con el presupuesto filtrado: va directo a la cantidad del primer producto que quedó a la vista
 function _pfIrACantidad(){
@@ -8848,6 +8922,7 @@ function _aplicarCatalogoEnVivo(data){
   catalogo = lista;
   catalogoBySku.clear();
   catalogo.forEach(it => catalogoBySku.set(it.s, it));
+  try { _sinSkuInyectar(); } catch (e) {}
   _catalogoActualizadoAt = data.actualizadoAt || Date.now();
   // La copia para usar sin internet también se actualiza cuando llega un cambio en vivo
   _offGuardar({ items: catalogo, actualizadoAt: _catalogoActualizadoAt, textos: { ..._textosCatalogo },
@@ -11679,7 +11754,8 @@ document.addEventListener('keydown', (e) => {
       carrito.forEach((qty, sku) => {
         const it = catalogoBySku.get(sku);
         const precio = Number(typeof precioCarritoDe === 'function' ? precioCarritoDe(sku) : (it ? precioDe(it) : 0)) || 0;
-        out.push({ sku, nombre: it ? it.n : sku, qty: Number(qty) || 1, precio });
+        if (it && it._sinSku) out.push({ sku: '888', nombre: it.n, nota: it.n, qty: Number(qty) || 1, precio, sinSku: true });
+        else out.push({ sku, nombre: it ? it.n : sku, qty: Number(qty) || 1, precio });
       });
     } catch (e) {}
     return out;
@@ -12329,7 +12405,7 @@ document.addEventListener('keydown', (e) => {
         EXTE_ID_EXTE: Number(val('yqc-exte')), VEHA_ID_VEHA: Number(val('yqc-veha')),
         COVE_ID_COVE: Number(val('yqc-cove')), LIDP_ID_LIDP: Number(val('yqc-lidp')),
         PUVE_ID_PUVE: Number(val('yqc-puve')), CEDI_ID_ORIG: Number(val('yqc-cedi')),
-        PRODUCTOS: incl.map(i => ({ MATE_ID_MATE: _ids[i.sku], DEDP_CANTIDAD: i.qty, DEDP_PRECIO_UNITARIO_FINA: Math.round(i.precio * 100) / 100, DEDP_BONIFICACION: 0 }))
+        PRODUCTOS: incl.map(i => Object.assign({ MATE_ID_MATE: _ids[i.sku], DEDP_CANTIDAD: i.qty, DEDP_PRECIO_UNITARIO_FINA: Math.round(i.precio * 100) / 100, DEDP_BONIFICACION: 0 }, i.nota ? { DEDP_TEXTO_ADICIONAL: String(i.nota).slice(0, 250) } : {}))
       };
       if (_dtoG > 0) data.PEDI_DTO_GLOBAL = _dtoG;
       if (_cliFact && String(_cliFact.id) !== String(_cli.id)) data.CLIE_ID_FACT = Number(_cliFact.id);
@@ -12715,7 +12791,7 @@ document.addEventListener('keydown', (e) => {
       try {
         const j = await query('DETALLE_DE_PEDIDO', { page: 1, pageSize: 500, columns: ['PEDI_ID_PEDI', 'MATE_ID_MATE', 'DEDP_SKU', 'DEDP_CANTIDAD'].map((f, i) => ({ field: f, title: f, order: i + 1 })), filters: [{ columnName: 'PEDI_ID_PEDI', operator: '=', value: Number(ped.id) }] });
         const lin = (j?.data || []).filter(x => String(x.PEDI_ID_PEDI ?? ped.id) === String(ped.id));
-        yaEsta = incl.filter(i => lin.some(l => Number(l.MATE_ID_MATE) === Number(ids[i.sku]) || norm(l.DEDP_SKU) === norm(i.sku)));
+        yaEsta = incl.filter(i => !i.sinSku && lin.some(l => Number(l.MATE_ID_MATE) === Number(ids[i.sku]) || norm(l.DEDP_SKU) === norm(i.sku)));
       } catch (e) {}
       const conEnvio = env.activo && env.monto > 0;
       const tot = incl.reduce((s, i) => s + i.qty * i.precio, 0) + (conEnvio ? env.monto : 0);
@@ -12737,7 +12813,7 @@ document.addEventListener('keydown', (e) => {
         const i = incl[k];
         setB(`📦 Cargando ${k + 1}/${incl.length}…`);
         try {
-          await api('DETALLE_DE_PEDIDO?schemaId=' + SCHEMA, 'POST', { schemaId: SCHEMA, data: { PEDI_ID_PEDI: Number(ped.id), MATE_ID_MATE: ids[i.sku], DEDP_CANTIDAD: i.qty, DEDP_PRECIO_UNITARIO_FINA: Math.round(i.precio * 100) / 100, DEDP_BONIFICACION: 0 } });
+          await api('DETALLE_DE_PEDIDO?schemaId=' + SCHEMA, 'POST', { schemaId: SCHEMA, data: Object.assign({ PEDI_ID_PEDI: Number(ped.id), MATE_ID_MATE: ids[i.sku], DEDP_CANTIDAD: i.qty, DEDP_PRECIO_UNITARIO_FINA: Math.round(i.precio * 100) / 100, DEDP_BONIFICACION: 0 }, i.nota ? { DEDP_TEXTO_ADICIONAL: String(i.nota).slice(0, 250) } : {}) });
           ok++;
         } catch (e) { errores.push(`${i.sku}: ${e.message.slice(0, 140)}`); }
         await new Promise(r => setTimeout(r, 100));
