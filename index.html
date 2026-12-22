@@ -7006,6 +7006,70 @@ window._pfBuscar = (q, mantenerSel) => {
   box.style.display = '';
   box.querySelector('.pf-busca-item.sel')?.scrollIntoView({ block: 'nearest' });
 };
+// ── Descargar fotos con OTRO código (no el SKU real) — para pasar fotos sin mostrar los códigos de Dentalab ──
+// Arma ZIPs de hasta 400 fotos (JPG 1000 px) llamadas "<código inventado> - <nombre>.jpg" y baja aparte, solo para
+// vos, una planilla con la equivalencia código inventado → SKU real. Las fotos de Drive no se tocan.
+let _fotosOtroSkuCancel = false;
+function _cargarJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = () => window.JSZip ? res(window.JSZip) : rej(new Error('JSZip')); sc.onerror = () => rej(new Error('No se pudo cargar el compresor ZIP')); document.head.appendChild(sc); });
+}
+function _bajarBlob(blob, nombre) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+window.descargarFotosOtroSku = async () => {
+  if (typeof esAdminCatalogo === 'function' && !esAdminCatalogo()) return;
+  let lista = [];
+  try { lista = (typeof buscarProductos === 'function' ? buscarProductos() : catalogo) || []; } catch (e) { lista = catalogo || []; }
+  const hayFiltro = lista.length && lista.length < (catalogo || []).length;
+  lista = lista.filter(it => it && !it._sinSku && ((it.imgs && it.imgs.length) || it.img));
+  if (!lista.length) { alert('No hay productos con fotos para descargar.'); return; }
+  const fotos = []; lista.forEach(it => { const ids = (it.imgs && it.imgs.length ? it.imgs : [it.img]).filter(Boolean); ids.forEach((id, k) => fotos.push({ it, id, k, n: ids.length })); });
+  if (!confirm(`Se van a descargar ${fotos.length} fotos de ${lista.length} productos${hayFiltro ? ' (lo que está filtrado ahora)' : ' (todo el catálogo)'}, con un código inventado en vez del SKU.\n\nSalen en ZIPs de hasta 400 fotos y aparte una planilla con las equivalencias, solo para vos. Puede tardar varios minutos: dejá esta pestaña abierta.\n\n¿Seguimos?`)) return;
+  let JSZip; try { JSZip = await _cargarJSZip(); } catch (e) { alert('⚠ ' + e.message); return; }
+  // Códigos inventados: 5 dígitos al azar, distintos entre sí y de cualquier SKU real
+  const reales = new Set((catalogo || []).map(x => String(x.s))), usados = new Set(), cod = new Map();
+  lista.forEach(it => { let c; do { c = String(10000 + Math.floor(Math.random() * 89999)); } while (usados.has(c) || reales.has(c)); usados.add(c); cod.set(it.s, c); });
+  const limpio = t => String(t || '').replace(/[\\/:*?"<>|#%&{}$!'`@+=]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+  _fotosOtroSkuCancel = false;
+  const ov = document.createElement('div'); ov.id = 'fotos-sku-ov';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-family:inherit;';
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text);border-radius:14px;padding:22px 24px;width:min(420px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.35);"><div style="font-weight:800;font-size:16px;margin-bottom:10px;">⬇ Descargando fotos con otro código</div><div id="fotos-sku-txt" style="font-size:13px;color:var(--text2,#555);margin-bottom:10px;">Preparando…</div><div style="height:8px;background:var(--border,#e5e7eb);border-radius:99px;overflow:hidden;"><div id="fotos-sku-bar" style="height:100%;width:0;background:#0284c7;transition:width .2s;"></div></div><button id="fotos-sku-x" style="margin-top:14px;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">Cancelar</button></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#fotos-sku-x').onclick = () => { _fotosOtroSkuCancel = true; ov.querySelector('#fotos-sku-txt').textContent = 'Cancelando…'; };
+  const txt = t => { const e = document.getElementById('fotos-sku-txt'); if (e) e.textContent = t; };
+  const bar = f => { const e = document.getElementById('fotos-sku-bar'); if (e) e.style.width = Math.round(f * 100) + '%'; };
+  const POR_ZIP = 400, partes = Math.ceil(fotos.length / POR_ZIP), fallidas = [], fecha = new Date().toISOString().slice(0, 10);
+  let hechas = 0;
+  const bajarFoto = async f => {
+    const orig = `drive.google.com/thumbnail?id=${f.id}&sz=w1000`;
+    for (let intento = 0; intento < 3; intento++) {
+      try { const r = await fetch(`https://images.weserv.nl/?url=${encodeURIComponent(orig)}&output=jpg&q=85`); if (r.ok) { const b = await r.blob(); if (b.size > 500) return b; } } catch (e) {}
+      await new Promise(r => setTimeout(r, 600 * (intento + 1)));
+    }
+    return null;
+  };
+  try {
+    for (let p = 0; p < partes && !_fotosOtroSkuCancel; p++) {
+      const zip = new JSZip(), lote = fotos.slice(p * POR_ZIP, (p + 1) * POR_ZIP);
+      let idx = 0;
+      const worker = async () => { while (idx < lote.length && !_fotosOtroSkuCancel) { const f = lote[idx++]; const b = await bajarFoto(f);
+        const nombre = `${cod.get(f.it.s)} - ${limpio(f.it.n)}${f.n > 1 ? ' (' + (f.k + 1) + ')' : ''}.jpg`;
+        if (b) zip.file(nombre, b); else fallidas.push(nombre);
+        hechas++; bar(hechas / fotos.length); txt(`Foto ${hechas} de ${fotos.length}${partes > 1 ? ` · ZIP ${p + 1} de ${partes}` : ''}${fallidas.length ? ` · ${fallidas.length} no se pudieron bajar` : ''}`); } };
+      await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+      if (_fotosOtroSkuCancel) break;
+      txt(`Armando el ZIP ${p + 1} de ${partes}…`);
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      _bajarBlob(blob, `Fotos productos${partes > 1 ? ' - parte ' + (p + 1) + ' de ' + partes : ''} - ${fecha}.zip`);
+    }
+    // Planilla de equivalencias (solo para vos)
+    const filas = [['Código en las fotos', 'SKU real', 'Producto']].concat(lista.map(it => [cod.get(it.s), it.s, it.n]));
+    const csv = '\ufeff' + filas.map(r => r.map(v => { const t = String(v == null ? '' : v); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';')).join('\r\n');
+    _bajarBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `Equivalencias codigos fotos - SOLO PARA VOS - ${fecha}.csv`);
+    ov.remove();
+    alert(_fotosOtroSkuCancel ? 'Descarga cancelada. Lo que ya se bajó queda en tu carpeta de Descargas, junto con la planilla de equivalencias.'
+      : `✓ Listo: ${hechas - fallidas.length} fotos en ${partes} ZIP${partes > 1 ? 's' : ''}.${fallidas.length ? `\n\n${fallidas.length} fotos no se pudieron bajar (Drive no respondió). Podés volver a intentar filtrando esos productos.` : ''}\n\nLa planilla "Equivalencias…" es solo para vos: dice qué SKU real corresponde a cada código inventado. No la mandes con las fotos.`);
+  } catch (e) { ov.remove(); alert('⚠ No se pudo terminar la descarga: ' + (e && e.message || e)); }
+};
 // ── Modal "Agregar producto sin SKU" (admin) ──
 window.abrirSinSku = (nombrePre) => {
   if (typeof esAdminCatalogo === 'function' && !esAdminCatalogo()) return;
@@ -8205,6 +8269,7 @@ function renderPrincipal(){
               <button id="btn-agregar-todos-stock" onclick="agregarTodosLosEnStock()" title="Agrega 1 unidad de cada producto con stock o stock a confirmar de lo que se ve ahora" style="background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">✅ Agregar los que hay en stock</button>
               <button id="btn-modo-agregar-fotos" onclick="toggleModoAgregarFotos()" title="Tildá productos y después elegí una foto para cada uno" style="background:${_modoAgregarFotos ? '#0ea968' : 'var(--panel)'};color:${_modoAgregarFotos ? '#fff' : 'var(--text)'};border:1px solid var(--border);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">${_modoAgregarFotos ? '✕ Cancelar agregar fotos' : '📷 Agregar fotos'}</button>
               <button id="btn-modo-seleccion-fotos" onclick="toggleModoSeleccionFotos()" title="Tildá fotos para borrar varias a la vez" style="background:${_modoSeleccionFotos ? '#dc2626' : 'var(--panel)'};color:${_modoSeleccionFotos ? '#fff' : 'var(--text)'};border:1px solid var(--border);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">${_modoSeleccionFotos ? '✕ Cancelar borrar fotos' : '🗑 Borrar fotos'}</button>
+              <button onclick="descargarFotosOtroSku()" title="Baja las fotos del catálogo (o de lo filtrado) en ZIP, con un código inventado en vez del SKU real. Te queda aparte la planilla de equivalencias." style="background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">⬇ Fotos con otro código</button>
             </div>` : ''}
           </div>
           <div class="resultados" id="resultados"></div>
