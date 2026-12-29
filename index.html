@@ -6869,6 +6869,7 @@ window.abrirVistaCompletaPedido = (preservarEstado) => {
         <input id="pf-busca" type="text" autocomplete="off" spellcheck="false" value="${escHtml(_pfBuscaTxt)}" placeholder="🔎 Buscar en este presupuesto: nombre o SKU   (Retroceso: venir acá · Shift+Retroceso: borrar · Enter: ir a la cantidad)"
           oninput="_pfBuscar(this.value)" onkeydown="_pfBuscaTecla(event, this)" onfocus="_pfBuscaFoco = true; if (this.value) _pfBuscar(this.value)" onblur="_pfBuscaFoco = false; setTimeout(_pfBuscaCerrarSiNoFoco, 150)"
           style="flex:1;min-width:0;box-sizing:border-box;border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px;background:var(--panel);color:var(--text);font-family:inherit;">
+        <button type="button" onclick="abrirPegarPedido()" title="Pegá el mensaje del cliente (WhatsApp, mail) y se arma el presupuesto solo" style="flex-shrink:0;border:1.5px solid #16a34a;background:transparent;color:#16a34a;border-radius:10px;padding:0 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;">📋 Pegar pedido</button>
         <button type="button" onclick="abrirSinSku()" title="Agregar un producto que no está en el catálogo (va a Yiqi con SKU 888 y el nombre en Texto adicional)" style="flex-shrink:0;border:1.5px dashed #7c3aed;background:transparent;color:#7c3aed;border-radius:10px;padding:0 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;">✦ Sin SKU</button>
         </div>
         <div id="pf-busca-info" style="display:none;font-size:12px;color:var(--text3);margin-top:5px;"></div>
@@ -8282,6 +8283,7 @@ function renderPrincipal(){
         <h1 style="margin:0;">🛒 Tu pedido</h1>
         <div style="display:flex;gap:8px;">
           <button id="btn-ver-pedido-full" class="btn-vaciar-carrito" onclick="abrirVistaCompletaPedido()" style="display:none;background:var(--panel2);color:var(--text2);border-color:var(--border);" title="Ver el pedido en pantalla completa, con fotos más grandes">⛶ Pantalla completa</button>
+          <button id="btn-pegar-pedido" class="btn-vaciar-carrito" onclick="abrirPegarPedido()" style="display:none;background:transparent;color:#16a34a;border-color:#16a34a;" title="Pegá el mensaje del cliente (WhatsApp, mail) y se arma el pedido solo">📋 Pegar pedido</button>
           <button id="btn-vaciar-carrito" class="btn-vaciar-carrito" onclick="confirmarVaciarCarrito()" style="display:none;" title="Vaciar todo el carrito">🗑 Vaciar carrito</button>
         </div>
       </div>
@@ -12202,10 +12204,16 @@ document.addEventListener('keydown', (e) => {
       <div id="yqc-falta-msg"></div>
       <div id="yqc-log" class="yqc-log"></div>`,
       `<span class="yqc-hint">Precios = precio final por unidad (IVA incluido), igual que en el CRM.</span>
-       <span style="display:flex;gap:8px"><button class="yqc-btn sec" id="yqc-cancel">Cancelar</button><button class="yqc-btn violeta" id="yqc-go">📤 Cargar en Yiqi</button></span>`);
+       <span style="display:flex;gap:8px"><button class="yqc-btn sec" id="yqc-cancel">Cancelar</button><button class="yqc-btn violeta" id="yqc-go">📤 Cargar en Yiqi</button><button class="yqc-btn ok" id="yqc-go-auto" title="Carga el pedido en Yiqi, manda el mail al depósito por Gmail y, si es un envío, lo anota en Envíos Dentalab. Si es RETIRA no se anota.">⚡ Cargar + mail + envío</button></span>`);
     bd.classList.add('yqc-crm');
     $('yqc-cancel').onclick = () => cerrar('yqc-ped');
     $('yqc-go').onclick = () => confirmarYCargar(items);
+    $('yqc-go-auto').onclick = () => {
+      const ee = val('yqc-estenv');
+      if (!ee) { toast('⚠ Para hacerlo todo junto elegí el Estado del envío: RETIRA o ENVIAR', 'warn'); const s = $('yqc-estenv'); if (s) { s.focus(); s.classList.add('yqc-marca'); setTimeout(() => s.classList.remove('yqc-marca'), 1600); } return; }
+      if (!(window.gmailApi && window.gmailApi.isConnected && window.gmailApi.isConnected())) { toast('⚠ Gmail no está conectado: conectalo (botón de Gmail) para que el mail salga solo', 'warn'); try { window.gmailApi && window.gmailApi.requestToken && window.gmailApi.requestToken(); } catch (e) {} return; }
+      confirmarYCargar(items, true);
+    };
     $('yqc-nuevo-cli').onclick = () => abrirCliente(c => elegirCliente(c));
     // Lo que el admin toca a mano no se pisa con el autocompletado
     bd.querySelectorAll('.yqc-b input, .yqc-b select, .yqc-b textarea').forEach(el => el.addEventListener('input', () => { if (el.id) _tocados.add(el.id); }));
@@ -12439,7 +12447,7 @@ document.addEventListener('keydown', (e) => {
     return tr ? 'ENVIAR - ' + tr + (tipo ? ' (' + tipo + ')' : '') : 'ENVIAR';
   }
 
-  async function confirmarYCargar(items){
+  async function confirmarYCargar(items, auto){
     const falta = faltaParaCargar();
     if (falta) { toast('⚠ ' + falta, 'warn'); if (!_cli) { $('yqc-cq-q')?.focus(); const q = $('yqc-cq-q'); if (q) { q.classList.add('yqc-marca'); setTimeout(() => q.classList.remove('yqc-marca'), 1600); } } return; }
     const incl = items.filter(i => _ids[i.sku]);
@@ -12457,12 +12465,15 @@ document.addEventListener('keydown', (e) => {
       `Productos: ${incl.length}${excl.length ? ` (${excl.length} SIN incluir: ${excl.map(i => i.sku).join(', ')})` : ''}\n` +
       (envOn && envMonto > 0 ? `Envío: ${$('yqc-env-seyi').selectedOptions[0].text} ${money(envMonto)}\n` : '') +
       (_dtoG > 0 ? `Descuento global: ${(Math.round(_dtoG * 100) / 100).toLocaleString('es-AR')}%\n` : '') +
-      `Total aprox.: ${money(tot)}\n\n¿Confirmás?`;
-    if (!(await confirmar(txt, { titulo: '📤 Cargar pedido en Yiqi', ok: 'Sí, cargar pedido' }))) return;
+      `Total aprox.: ${money(tot)}\n` +
+      (auto ? `\n⚡ Después, solo: mail al depósito por Gmail` + (/^RETIRA/i.test(estadoEnvioFinal()) ? ` (es RETIRA: no se anota en Envíos)` : ` y se anota en Envíos Dentalab`) + `\n` : '') +
+      `\n¿Confirmás?`;
+    if (!(await confirmar(txt, { titulo: auto ? '⚡ Cargar + mail + envío' : '📤 Cargar pedido en Yiqi', ok: auto ? 'Sí, hacer todo' : 'Sí, cargar pedido' }))) return;
     const datosMail = { cliente: _cli.CLIE_NOMBRE || _cli.CLIE_RAZON_SOCIAL || '', vendedor: $('yqc-veha').selectedOptions[0].text,
-      origen: $('yqc-exte').selectedOptions[0].text, envio: estadoEnvioFinal(), pago: val('yqc-pago'), cond: ($('yqc-cove').selectedOptions[0] || {}).text || '', obs: val('yqc-obs') };
+      origen: $('yqc-exte').selectedOptions[0].text, envio: estadoEnvioFinal(), pago: val('yqc-pago'), cond: ($('yqc-cove').selectedOptions[0] || {}).text || '', obs: val('yqc-obs'), auto: !!auto };
 
     const btn = $('yqc-go'); btn.disabled = true; btn.textContent = '⏳ Cargando…';
+    const btnA = $('yqc-go-auto'); if (btnA) btnA.disabled = true;
     guardarPrefs({ exte: val('yqc-exte'), veha: val('yqc-veha'), puve: val('yqc-puve'), cedi: val('yqc-cedi') });
     try {
       const data = {
@@ -12529,7 +12540,7 @@ document.addEventListener('keydown', (e) => {
     } catch (e) {
       log('❌ ' + e.message);
       toast('❌ No se pudo cargar el pedido: ' + e.message.slice(0, 140), 'error');
-      btn.disabled = false; btn.textContent = '📤 Reintentar';
+      btn.disabled = false; btn.textContent = '📤 Reintentar'; if (btnA) btnA.disabled = false;
     }
   }
 
@@ -12561,6 +12572,10 @@ document.addEventListener('keydown', (e) => {
     // la pantalla de éxito queda abajo para verlos al cerrar el mail.
     const hayAvisos = dif || excl.length > 0;
     if (hayAvisos) toast('⚠ Revisá los avisos del pedido (quedan abajo del mail)', 'warn');
+    if (datosMail && datosMail.auto) {
+      if (hayAvisos) toast('⏸ Frené el modo automático por los avisos del pedido: revisalos y mandá el mail a mano', 'warn');
+      else if (typeof window._flujoAutoIniciar === 'function') window._flujoAutoIniciar({ id, numero, cliente: datosMail.cliente, retira: /^RETIRA/i.test(datosMail.envio || '') });
+    }
     setTimeout(() => {
       abrirMail(!hayAvisos);
       // Sin N° todavía: se sigue buscando en Yiqi con el mail abierto y se completa solo
@@ -18060,6 +18075,9 @@ function saveVendedorDefault(nombre) {
           // Cerrar modal y abrir panel de Google Calendar con los datos del pedido
           setTimeout(() => {
             bd.remove();
+            const _tipoV = String(tipoHidden?.value || 'enviar');
+            if (/retira/i.test(_tipoV)) { if (typeof window._flujoAutoMailOk === 'function') window._flujoAutoMailOk(nro, true); return; } // los que retiran no van a Envíos
+            if (typeof window._flujoAutoMailOk === 'function') window._flujoAutoMailOk(nro, false);
             if (typeof openGCalModal === 'function') {
               const tipoVal = tipoHidden?.value || 'enviar';
               openGCalModal({
@@ -18073,6 +18091,7 @@ function saveVendedorDefault(nombre) {
         },
         onError: (msg) => {
           showToast('❌ Error al enviar: ' + msg, 'error');
+          if (typeof window._flujoAutoFrenar === 'function') window._flujoAutoFrenar('No se pudo mandar el mail: revisalo y mandalo a mano');
           directBtn.textContent = '⚡ Enviar DIRECTO por Gmail';
           directBtn.disabled = false;
         },
@@ -18116,7 +18135,7 @@ function saveVendedorDefault(nombre) {
     const poner = t => { if (texto && document.body.contains(bd)) texto.textContent = t; };
     const textoOrig = texto ? texto.textContent : '';
     let tok = null; try { tok = await _yiqiGetTokenGlobal(); } catch (e) {}
-    if (!tok) return;
+    if (!tok) { if (typeof window._flujoAutoFrenar === 'function') window._flujoAutoFrenar('Sin sesión de Yiqi no pude traer el PDF para completar el envío: completalo y tocá "Guardar directo en Envíos Dentalab"', nro); return; }
     poner('⏳ Trayendo de Yiqi el PDF del pedido N° ' + nro + '…');
     try {
       const H = { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' };
@@ -18137,8 +18156,10 @@ function saveVendedorDefault(nombre) {
       poner(textoOrig);
       await handler(new File([blob], `Pedido_${nro}.pdf`, { type: 'application/pdf' }));
       setTimeout(() => poner('✓ Datos completados con el PDF del pedido N° ' + nro + ' (Yiqi) · podés arrastrar otro PDF si hace falta'), 2700);
+      if (typeof window._flujoAutoEnvioListo === 'function') setTimeout(() => window._flujoAutoEnvioListo(bd, nro), 3200);
     } catch (e) {
       poner('⚠ No se pudo traer el PDF del pedido ' + nro + ' (' + (e.message || e) + '). Podés arrastrarlo a mano.');
+      if (typeof window._flujoAutoFrenar === 'function') window._flujoAutoFrenar('No pude traer el PDF del pedido para completar el envío: completalo y tocá "Guardar directo en Envíos Dentalab"', nro);
     }
   }
   new MutationObserver(muts => {
@@ -29535,6 +29556,253 @@ _invTemaBoton();
     el.value = up;
     try { el.setSelectionRange(a, b); } catch (err) {}
   }, true);
+})();
+</script>
+<script>
+// ══ v25.443: "⚡ Cargar + mail + envío" — después de crear el pedido en Yiqi, sigue solo ══
+// 1) espera a que el mail al depósito esté completo (con el N° de pedido) y lo manda directo por Gmail;
+// 2) si es RETIRA termina ahí (no se anota en Envíos); si es envío, abre "Enviar a Google Calendar",
+//    espera a que se complete con el PDF del pedido y toca "Guardar directo en Envíos Dentalab".
+// Si algo falla, se frena en ese paso con un aviso y la ventana queda abierta para seguir a mano.
+(function(){
+  let F = null; // { id, numero, cliente, retira, ts, paso }
+  const LS_ANOT = 'dentalab_auto_envios_anotados_v1';
+  const toast = (m, t) => { try { (window._yqc && window._yqc.toast ? window._yqc.toast : showToast)(m, t || 'ok'); } catch (e) { try { showToast(m, t); } catch (x) {} } };
+  const vivo = () => F && Date.now() - F.ts < 6 * 60 * 1000;
+  window._flujoAutoFrenar = (motivo, nro) => {
+    if (!vivo()) return;
+    if (nro && F.numero && String(nro) !== String(F.numero)) return;
+    toast('⏸ ' + motivo, 'warn'); F = null;
+  };
+  window._flujoAutoIniciar = (d) => {
+    F = Object.assign({ ts: Date.now(), paso: 'mail' }, d);
+    const t0 = Date.now();
+    let estableDesde = 0, firmaPrev = '';
+    const tick = () => {
+      if (!F || F.paso !== 'mail') return;
+      const bd = document.getElementById('ped-modal-bd');
+      const nro = bd && (bd.querySelector('#env-nro')?.value || '').trim();
+      const cli = bd && (bd.querySelector('#env-cliente')?.value || '').trim();
+      const btn = bd && bd.querySelector('#btn-env-gmail-direct');
+      if (bd && nro && cli && btn && !btn.disabled) {
+        const firma = nro + '|' + cli + '|' + (bd.querySelector('#env-subject-preview')?.textContent || '') + '|' + (window._envAttachments || []).length;
+        if (firma !== firmaPrev) { firmaPrev = firma; estableDesde = Date.now(); }
+        // Se espera a que el mail quede quieto (el PDF del presupuesto se adjunta solo unos segundos después)
+        if (Date.now() - estableDesde > 2500) {
+          if (!(window.gmailApi && window.gmailApi.isConnected())) { window._flujoAutoFrenar('Gmail se desconectó: el mail quedó listo, conectá Gmail y mandalo'); return; }
+          F.numero = F.numero || nro; F.paso = 'enviando';
+          toast('⚡ Mandando el mail al depósito…');
+          btn.click(); return;
+        }
+      } else if (!bd && Date.now() - t0 > 8000) { window._flujoAutoFrenar('Se cerró la ventana del mail: el modo automático se frenó'); return; }
+      if (Date.now() - t0 > 150000) { window._flujoAutoFrenar('El mail no se completó solo (¿falta el N° de pedido?): revisalo y mandalo a mano'); return; }
+      setTimeout(tick, 400);
+    };
+    setTimeout(tick, 900);
+  };
+  window._flujoAutoMailOk = (nro, esRetira) => {
+    if (!vivo()) return;
+    F.numero = F.numero || nro;
+    if (esRetira) { toast('✅ Listo: pedido N° ' + nro + ' en Yiqi y mail al depósito enviado. Es RETIRA: no se anota en Envíos', 'ok'); F = null; return; }
+    F.paso = 'envio';
+  };
+  window._flujoAutoEnvioListo = (bd, nro) => {
+    if (!vivo() || F.paso !== 'envio' || String(nro) !== String(F.numero)) return;
+    if (!bd || !document.body.contains(bd)) { F = null; return; }
+    let anot = {}; try { anot = JSON.parse(localStorage.getItem(LS_ANOT) || '{}') || {}; } catch (e) {}
+    if (anot[nro]) { window._flujoAutoFrenar('El pedido N° ' + nro + ' ya se había anotado en Envíos: no lo anoto de nuevo'); return; }
+    const dir = (bd.querySelector('#gcal-direccion')?.value || '').trim();
+    const fecha = (bd.querySelector('#gcal-fecha')?.value || '').trim();
+    if (!dir || !fecha) {
+      const el = bd.querySelector(!dir ? '#gcal-direccion' : '#gcal-fecha');
+      if (el) { el.focus(); el.style.outline = '3px solid #f59e0b'; setTimeout(() => { el.style.outline = ''; }, 4000); }
+      window._flujoAutoFrenar('Falta ' + (!dir ? 'la dirección' : 'la fecha') + ' del envío: completala y tocá "Guardar directo en Envíos Dentalab"');
+      return;
+    }
+    const b = bd.querySelector('#gcal-guardar-envio-directo');
+    if (!b) { window._flujoAutoFrenar('No encontré el botón para guardar el envío: guardalo a mano'); return; }
+    b.click();
+    setTimeout(() => {
+      if (document.body.contains(bd)) { window._flujoAutoFrenar('No se pudo guardar el envío solo: revisalo y tocá "Guardar directo en Envíos Dentalab"'); return; }
+      try { const lim = Date.now() - 60 * 864e5; Object.keys(anot).forEach(k => { if (anot[k] < lim) delete anot[k]; }); anot[nro] = Date.now(); localStorage.setItem(LS_ANOT, JSON.stringify(anot)); } catch (e) {}
+      toast('✅ Todo listo: pedido N° ' + nro + ' en Yiqi, mail al depósito y envío anotado en Envíos Dentalab', 'ok');
+      F = null;
+    }, 700);
+  };
+})();
+
+// ══ v25.443: "📋 Pegar pedido" — se pega el mensaje del cliente y se arma el pedido ══
+(function(){
+  const NUMW = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20, treinta: 30 };
+  const nz = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const UNID = '(?:u|un|uds?|uni|unid|unidad(?:es)?|cajas?|cajitas?|frascos?|jeringas?|pomos?|kits?|blisters?|paq(?:uetes?)?|sobres?|rollos?|pares?|cajones?|bolsas?|potes?|tubos?)';
+  const MEDIDA = '(?:g|gr|grs|gramos?|ml|mm|cm|cc|mg|kg|l|lt|lts|litros?|%|mts?|metros?)';
+  const RUIDO = [/\b(hola|buen[oa]s?(\s+(dias|tardes|noches))?|que tal|como (estas|andas|va)|gracias|muchas gracias|mil gracias|saludos|slds|abrazo|besos?|por favor|porfa|porfis|xfa|xfavor|ok|dale|genial|perfecto)\b/g,
+    /\b(quer[ií]a|quisiera|necesito|necesitar[ií]a|precisar[ií]a|preciso|me (podr[ií]as?|podes|pod[eé]s)?\s*(mandar|pasar|enviar|cotizar|dar)|me (mand[aá]s|pas[aá]s|envi[aá]s|cotiz[aá]s|das|dar[ií]as)|mandame|pasame|enviame|cotizame|anotame|agregame|sumame|te pido|pedir|encargar|comprar|tenes|tienen|hay|tendr[ií]as|tendr[aá]n|me cotizas?)\b/g,
+    /\b(el |un |una )?(pedido|presupuesto|cotizaci[oó]n|precio|precios|stock)( de| del| por| para)?\b/g,
+    /\b(te|les|le) (paso|mando|envio|dejo|escribo|consulto|queria (pedir|consultar))\b|\b(lo siguiente|siguiente|esto|estos|aca va|va el|ahi va|para (el|la) (consultorio|clinica))\b/g];
+  function limpiar(t){
+    let x = ' ' + nz(t) + ' ';
+    RUIDO.forEach(r => { x = x.replace(r, ' '); });
+    x = x.replace(/[!?¡¿"“”]+/g, ' ').replace(/\s+/g, ' ').trim();
+    x = x.replace(/^(de|del|y|e|con|el|la|los|las|tambien|ademas|mas|otro|otra|unos?|unas?)\s+/, '').replace(/\s+(y|de|del|con)$/, '').replace(/[.,:;\-–]+$/, '').trim();
+    return x;
+  }
+  function partir(txt){
+    return String(txt || '').replace(/\r/g, '').split(/\n|;|\s\+\s|•/)
+      .flatMap(l => l.split(/,\s*(?=(?:\d{1,3}\s|\d{1,3}x|un[ao]?\s|dos\s|tres\s|cuatro\s|cinco\s|seis\s|siete\s|ocho\s|nueve\s|diez\s))/i))
+      .flatMap(l => l.split(/\s+y\s+(?=(?:\d{1,3}\s|un[ao]?\s|dos\s|tres\s|cuatro\s|cinco\s))/i))
+      .map(l => l.replace(/^[\s\-–*·>•]+|\s+$/g, '').replace(/^\d{1,2}[.)]\s+(?=\D)/, '')) // "1) ..." / "2. ..." = numeración de lista
+      .filter(l => l && /[a-z0-9]/i.test(l));
+  }
+  function leerLinea(l){
+    let t = ' ' + l.trim() + ' ', qty = null, sku = null;
+    { let x = ' ' + nz(l) + ' '; RUIDO.forEach(r => { x = x.replace(r, ' '); }); x = x.replace(/[!?¡¿"“”]+/g, ' ').replace(/\s+/g, ' ').trim(); if (x) t = ' ' + x + ' '; } // saludos/“necesito…” afuera antes de leer la cantidad
+    // SKU solo (ej. "1135" o "1135 x 2")
+    const ms = l.trim().match(/^#?(\d{3,5})(?:\s*(?:[x×*]|-|:)\s*(\d{1,4}))?\s*$/i);
+    if (ms && catalogoBySku.has(ms[1])) return { orig: l, sku: ms[1], qty: ms[2] ? +ms[2] : 1, q: ms[1] };
+    let mm;
+    // "un par de"/"media docena"/"una docena"
+    if ((mm = nz(t).match(/^\s*(un par de|media docena de|media docena|una docena de|docena de|una docena)\s+/))) { qty = /par/.test(mm[1]) ? 2 : /media/.test(mm[1]) ? 6 : 12; t = ' ' + t.trim().slice(mm[0].trim().length); }
+    // Cantidad al principio: "2 ", "2x", "x2 ", "2 cajas de", "dos"
+    if (qty == null && (mm = t.match(new RegExp('^\\s*(?:x\\s*)?(\\d{1,4})(?!\\s*' + MEDIDA + '\\b)(?:\\s*[x×*]\\s*|\\s+)(?:' + UNID + '\\b\\.?\\s*)?(?:de\\s+)?', 'i')))) { qty = +mm[1]; t = ' ' + t.slice(mm[0].length); }
+    else if (qty == null && (mm = nz(t).match(new RegExp('^\\s*(' + Object.keys(NUMW).join('|') + ')\\s+(?:' + UNID + '\\b\\.?\\s*)?(?:de\\s+)?')))) { qty = NUMW[mm[1]]; t = ' ' + t.slice(mm[0].length); }
+    // Cantidad al final: "x 2", "x2", "(2)", "- 2", ": 3", "2 u", "2 unidades", "cant 2"
+    if ((mm = t.match(new RegExp('\\s*(?:[x×*]\\s*(\\d{1,4})(?:\\s*' + UNID + '\\b\\.?)?|\\((\\d{1,4})\\s*(?:' + UNID + ')?\\.?\\)|[-–:=]\\s*(\\d{1,4})(?!\\s*' + MEDIDA + '\\b)|(\\d{1,4})\\s*' + UNID + '\\b\\.?|cant(?:idad)?\\.?\\s*:?\\s*(\\d{1,4}))\\s*$', 'i')))) {
+      const v = +(mm[1] || mm[2] || mm[3] || mm[4] || mm[5]);
+      if (v) { if (qty == null) qty = v; t = t.slice(0, t.length - mm[0].length); }
+    }
+    if (qty == null && /:\s*$/.test(l)) return null; // "Te paso el pedido:" (encabezado)
+    const q = limpiar(t);
+    if (!q || q.replace(/[^a-z0-9]/g, '').length < 2) return null;
+    return { orig: l, sku, qty: qty || 1, q };
+  }
+  const soloCat = arr => (arr || []).filter(it => it && !it._sinSku);
+  function buscar(q){
+    const pal = q.split(/\s+/).filter(Boolean);
+    const sinS = pal.map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' ');
+    const sinEs = pal.map(w => w.length > 4 ? w.replace(/es$/, '').replace(/s$/, '') : w).join(' ');
+    for (const v of [q, sinS, sinEs]) { const r = soloCat(_pfBuscarEnCatalogo(v)); if (r.length) return { res: r, exacto: true, usado: v }; }
+    // Sin resultados con todas las palabras: se prueba sacando una (y después dos), de la más corta a la más larga
+    const base = sinS.split(/\s+/);
+    if (base.length > 1) {
+      const orden = base.map((w, i) => i).sort((a, b) => base[a].length - base[b].length);
+      for (const i of orden) { const v = base.filter((w, k) => k !== i).join(' '); const r = soloCat(_pfBuscarEnCatalogo(v)); if (r.length) return { res: r, exacto: false, usado: v }; }
+      if (base.length > 2) for (const i of orden) for (const j of orden) { if (j <= i) continue; const v = base.filter((w, k) => k !== i && k !== j).join(' '); if (!v) continue; const r = soloCat(_pfBuscarEnCatalogo(v)); if (r.length) return { res: r, exacto: false, usado: v }; }
+    }
+    return { res: [], exacto: false, usado: q };
+  }
+  function analizar(l){
+    const p = leerLinea(l); if (!p) return null;
+    if (p.sku) { const it = catalogoBySku.get(p.sku); return Object.assign(p, { ops: [it], sel: p.sku, estado: 'ok' }); }
+    const b = buscar(p.q), ops = b.res.slice(0, 6);
+    let estado = 'no';
+    if (ops.length) {
+      const nTop = nz(ops[0].n), pal = nz(b.usado).split(/\s+/).filter(w => w.length > 1);
+      const todas = pal.every(w => nTop.includes(w));
+      estado = b.exacto && (b.res.length === 1 || (todas && b.res.length <= 3)) ? 'ok' : 'duda';
+    }
+    return Object.assign(p, { ops, sel: ops.length ? ops[0].s : '', estado });
+  }
+
+  let filas = [];
+  const precioTxt = it => { try { const p = precioDe(it); return p ? fmtMoney(p) : ''; } catch (e) { return ''; } };
+  function opcionesHTML(f){
+    return f.ops.map(it => `<option value="${escHtml(it.s)}"${it.s === f.sel ? ' selected' : ''}>${escHtml(it.s)} · ${escHtml(it.n)}${precioTxt(it) ? ' · ' + precioTxt(it) : ''}${it.st ? ' · AGOTADO' : ''}</option>`).join('')
+      + `<option value=""${!f.sel ? ' selected' : ''}>— No agregar —</option><option value="__sinsku">✦ Agregar como producto sin SKU (888)…</option>`;
+  }
+  const ICO = { ok: ['✓', '#16a34a', 'Encontrado'], duda: ['?', '#d97706', 'Revisá: elegí el producto correcto'], no: ['✗', '#dc2626', 'No lo encontré en el catálogo: cambiá la búsqueda o agregalo sin SKU'] };
+  function pintar(){
+    const box = document.getElementById('pp-res'); if (!box) return;
+    if (!filas.length) { box.innerHTML = '<div style="padding:14px;color:var(--text3);font-size:13px;">No encontré productos en el texto. Pegá el mensaje con un producto por renglón (o separados por comas).</div>'; actualizarBoton(); return; }
+    box.innerHTML = filas.map((f, i) => {
+      const [ic, col, tit] = ICO[f.sel === '__sinsku' ? 'ok' : (f.sel ? (f.estado === 'no' ? 'duda' : f.estado) : 'no')];
+      const it = f.sel && catalogoBySku.get(f.sel);
+      return `<div class="pp-fila" data-i="${i}" style="display:grid;grid-template-columns:26px 1fr 74px;gap:8px;align-items:start;padding:9px 4px;border-bottom:1px solid var(--border);">
+        <div title="${escHtml(tit)}" style="width:24px;height:24px;border-radius:50%;background:${col};color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:13px;margin-top:2px;">${ic}</div>
+        <div style="min-width:0;">
+          <div style="font-size:11.5px;color:var(--text3);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(f.orig)}">“${escHtml(f.orig)}”</div>
+          <select data-pp-sel="${i}" style="width:100%;border:1.5px solid ${f.estado === 'duda' && f.sel ? '#f59e0b' : 'var(--border)'};border-radius:8px;padding:6px 8px;font-size:12.5px;background:var(--panel);color:var(--text);">${opcionesHTML(f)}</select>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:5px;"><input data-pp-q="${i}" value="${escHtml(f.q)}" placeholder="Buscar otra cosa…" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:7px;padding:4px 8px;font-size:12px;background:var(--panel2);color:var(--text);">${it && it.st ? '<span style="color:#dc2626;font-size:11.5px;font-weight:800;white-space:nowrap;">Sin stock</span>' : ''}</div>
+        </div>
+        <div><input data-pp-qty="${i}" type="number" min="1" value="${f.qty}" style="width:100%;box-sizing:border-box;border:1.5px solid var(--border);border-radius:8px;padding:6px 6px;font-size:14px;font-weight:800;text-align:center;background:var(--panel);color:var(--text);"></div>
+      </div>`;
+    }).join('');
+    box.querySelectorAll('[data-pp-sel]').forEach(s => s.onchange = () => { const f = filas[+s.dataset.ppSel]; f.sel = s.value; if (f.sel && f.sel !== '__sinsku') f.estado = 'ok'; pintar(); });
+    box.querySelectorAll('[data-pp-qty]').forEach(s => s.oninput = () => { filas[+s.dataset.ppQty].qty = Math.max(1, parseInt(s.value, 10) || 1); });
+    box.querySelectorAll('[data-pp-q]').forEach(s => { let tm; s.oninput = () => { clearTimeout(tm); tm = setTimeout(() => {
+      const i = +s.dataset.ppQ, f = filas[i]; f.q = s.value; const b = buscar(nz(s.value).trim()); f.ops = b.res.slice(0, 6); f.sel = f.ops.length ? f.ops[0].s : ''; f.estado = f.ops.length ? 'duda' : 'no';
+      const pos = s.selectionStart; pintar(); const n = document.querySelector(`[data-pp-q="${i}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }
+    }, 350); }; });
+    actualizarBoton();
+  }
+  function actualizarBoton(){
+    const b = document.getElementById('pp-ok'), r = document.getElementById('pp-resumen'); if (!b) return;
+    const n = filas.filter(f => f.sel).length, dudas = filas.filter(f => f.sel && f.sel !== '__sinsku' && f.estado === 'duda').length, no = filas.filter(f => !f.sel).length;
+    b.disabled = !n; b.style.opacity = n ? '1' : '.5';
+    b.textContent = n ? `+ Agregar ${n} producto${n > 1 ? 's' : ''} al pedido` : 'Agregar al pedido';
+    if (r) r.innerHTML = filas.length ? `<b style="color:#16a34a">${filas.filter(f => f.sel && f.estado === 'ok').length} encontrados</b>${dudas ? ` · <b style="color:#d97706">${dudas} para revisar</b>` : ''}${no ? ` · <b style="color:#dc2626">${no} sin agregar</b>` : ''}` : '';
+  }
+  function agregar(){
+    const sinSku = [];
+    let n = 0;
+    filas.forEach(f => {
+      if (!f.sel) return;
+      if (f.sel === '__sinsku') { sinSku.push(f); return; }
+      carrito.set(f.sel, (carrito.get(f.sel) || 0) + f.qty); n++;
+    });
+    document.getElementById('pp-bd')?.remove();
+    try { renderCarrito(); } catch (e) {}
+    try { if (typeof _guardarCarritoLS === 'function') _guardarCarritoLS(); } catch (e) {}
+    if (document.getElementById('pedido-full-backdrop')) { try { abrirVistaCompletaPedido(true); } catch (e) {} }
+    if (n) try { showToast(`✓ ${n} producto${n > 1 ? 's' : ''} agregado${n > 1 ? 's' : ''} al pedido`); } catch (e) {}
+    // Los "sin SKU" se cargan de a uno con su ventana (nombre, precio y cantidad)
+    const siguiente = () => {
+      const f = sinSku.shift(); if (!f) return;
+      abrirSinSku(f.q.toUpperCase());
+      setTimeout(() => { const q = document.getElementById('sinsku-q'); if (q) q.value = f.qty; }, 40);
+      const bd = document.getElementById('sinsku-bd');
+      if (bd && sinSku.length) new MutationObserver((m, o) => { if (!document.body.contains(bd)) { o.disconnect(); setTimeout(siguiente, 150); } }).observe(document.body, { childList: true });
+    };
+    siguiente();
+  }
+  window.abrirPegarPedido = () => {
+    if (typeof esAdminCatalogo === 'function' && !esAdminCatalogo()) return;
+    document.getElementById('pp-bd')?.remove();
+    filas = [];
+    const bd = document.createElement('div'); bd.id = 'pp-bd';
+    bd.style.cssText = 'position:fixed;inset:0;z-index:100040;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    bd.innerHTML = `<div style="background:var(--card,#fff);color:var(--text);border:1px solid var(--border);border-radius:16px;width:100%;max-width:640px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:inherit;">
+      <div style="padding:18px 20px 10px;">
+        <div style="font-size:17px;font-weight:800;">📋 Pegar pedido del cliente</div>
+        <div style="font-size:12.5px;color:var(--text3);margin-top:4px;line-height:1.4;">Pegá el mensaje tal cual (WhatsApp, mail). Reconoce cantidades como “2 resinas”, “x3”, “dos cajas de…”, SKUs y saludos (los ignora).</div>
+        <textarea id="pp-txt" rows="5" placeholder="Hola! Te paso el pedido:&#10;2 resinas Z350 A2&#10;1 vitrebond&#10;guantes M x 3 cajas" style="width:100%;box-sizing:border-box;margin-top:10px;border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13.5px;background:var(--panel);color:var(--text);font-family:inherit;resize:vertical;"></textarea>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:8px;"><button type="button" id="pp-analizar" style="border:none;border-radius:10px;padding:9px 16px;font-size:13.5px;font-weight:800;background:#0f172a;color:#fff;cursor:pointer;font-family:inherit;">🔎 Buscar productos</button><span id="pp-resumen" style="font-size:12.5px;"></span></div>
+      </div>
+      <div id="pp-res" style="overflow-y:auto;padding:0 16px;flex:1;min-height:0;"></div>
+      <div style="display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--border);">
+        <button type="button" id="pp-ok" disabled style="flex:1;opacity:.5;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:800;background:#16a34a;color:#fff;cursor:pointer;font-family:inherit;">Agregar al pedido</button>
+        <button type="button" id="pp-x" style="border:1px solid var(--border);border-radius:12px;padding:12px 18px;font-size:14px;font-weight:700;background:transparent;color:var(--text);cursor:pointer;font-family:inherit;">Cancelar</button>
+      </div></div>`;
+    document.body.appendChild(bd);
+    const ta = bd.querySelector('#pp-txt');
+    const correr = () => { filas = partir(ta.value).map(analizar).filter(Boolean); pintar(); };
+    bd.querySelector('#pp-analizar').onclick = correr;
+    let tm; ta.addEventListener('paste', () => { clearTimeout(tm); tm = setTimeout(correr, 60); });
+    bd.querySelector('#pp-ok').onclick = agregar;
+    bd.querySelector('#pp-x').onclick = () => bd.remove();
+    bd.addEventListener('click', e => { if (e.target === bd) bd.remove(); });
+    bd.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') bd.remove();
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (filas.length && document.activeElement !== ta) agregar(); else correr(); }
+    });
+    setTimeout(() => ta.focus(), 30);
+  };
+  // para pruebas
+  window._ppAnalizarTexto = txt => partir(txt).map(analizar).filter(Boolean).map(f => ({ orig: f.orig, qty: f.qty, q: f.q, estado: f.estado, sel: f.sel, n: f.sel && catalogoBySku.get(f.sel) ? catalogoBySku.get(f.sel).n : '' }));
+  // Botón en "Tu pedido": solo admin
+  setInterval(() => { const b = document.getElementById('btn-pegar-pedido'); if (!b) return; let a = false; try { a = typeof esAdminCatalogo === 'function' && esAdminCatalogo(); } catch (e) {} const d = a ? '' : 'none'; if (b.style.display !== d) b.style.display = d; }, 1500);
 })();
 </script>
 </body>
