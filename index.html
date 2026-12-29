@@ -29848,11 +29848,11 @@ _invTemaBoton();
       }
     } catch (e) {}
   }
-  // Lista del cliente: la de su ficha; si la ficha no tiene, la de su último pedido; si tampoco, por el nombre ("(REVENDEDOR)", "MAYORISTA")
+  // Lista del cliente: la de su último pedido; si no tiene pedidos, la de su ficha; si tampoco, por el nombre ("(REVENDEDOR)", "MAYORISTA")
   function listaCliente(f){
     if (!f) return null;
-    const a = Number(f.cli && f.cli.LIDP_ID_LIDP); if (LISTA[a]) return { id: a, de: 'ficha' };
     const b = Number(f.ped && f.ped.LIDP_ID_LIDP); if (LISTA[b]) return { id: b, de: 'pedido' };
+    const a = Number(f.cli && f.cli.LIDP_ID_LIDP); if (LISTA[a]) return { id: a, de: 'ficha' };
     const n = String(f.n || '');
     if (/mayorista/i.test(n)) return { id: 31, de: 'nombre' };
     if (/revendedor|reventa/i.test(n)) return { id: 2, de: 'nombre' };
@@ -29863,18 +29863,21 @@ _invTemaBoton();
     if (!it) return 0;
     if (lc && lc.id === 2 && it.p3) return it.p3;
     if (lc && lc.id === 31 && it.p4) return it.p4;
+    if (lc && lc.id === 4 && it.p1) return it.p1;
+    if (lc && lc.id === 5 && it.p2) return it.p2;
     try { return precioDe(it); } catch (e) { return 0; }
   }
   function ponerListaCliente(lc){
-    const l = lc && LISTA[lc.id]; if (!l || !(l[1] === 3 || l[1] === 4) || typeof cambiarListaAdmin !== 'function') return false;
-    const ya = (l[1] === 3 && _adminVistaPrecio === 'reventa') || (l[1] === 4 && _adminVistaPrecio === 'mayorista');
+    const l = lc && LISTA[lc.id]; if (!l || !l[1] || typeof cambiarListaAdmin !== 'function') return false;
+    const ya = (l[1] === 3 && _adminVistaPrecio === 'reventa') || (l[1] === 4 && _adminVistaPrecio === 'mayorista')
+      || (l[1] === 1 && _adminVistaPrecio === 'normal' && listaActiva === 'p1') || (l[1] === 2 && _adminVistaPrecio === 'normal' && listaActiva !== 'p1');
     if (!ya) cambiarListaAdmin(l[1]);
     return !ya;
   }
   function aplicar(f){
-    // Lista del cliente: solo Reventa y Mayorista cambian el catálogo solos (Lista 1/2 depende de cómo pague)
+    // Lista del cliente (la de su último pedido): el catálogo pasa a esa lista
     const lc = listaCliente(f), l = lc && LISTA[lc.id];
-    if (ponerListaCliente(lc)) toast(`💲 ${f.n}: es cliente ${l[0]}${lc.de === 'pedido' ? ' (por su último pedido)' : lc.de === 'nombre' ? ' (por su nombre)' : ''}, el catálogo pasó a esa lista`);
+    if (ponerListaCliente(lc)) toast(`💲 ${f.n}: ${l[0]}${lc.de === 'pedido' ? ` (su último pedido, N° ${f.ped.PEDI_NUMERO_SOLO})` : lc.de === 'ficha' ? ' (por su ficha, no tiene pedidos)' : ' (por su nombre)'}, el catálogo pasó a esa lista`);
     // Dirección de envío: la de su último pedido (o la de su ficha), solo en campos vacíos
     const p = f.ped || {};
     const poner = (id, v) => { const el = document.getElementById(id); v = String(v || '').trim(); if (!el || !v || String(el.value || '').trim()) return false;
@@ -29913,7 +29916,7 @@ _invTemaBoton();
     const iva = COIV[Number(F.cli.COIV_ID_COIV)];
     if (iva) h += Number(F.cli.COIV_ID_COIV) === 2 ? chip('🧾 Factura A', 'Responsable Inscripto: lleva Factura A', 'background:#fef3c7;color:#92400e;border-color:#f59e0b;') : chip(esc(iva), 'Condición de IVA en Yiqi');
     const lc = listaCliente(F), l = lc && LISTA[lc.id];
-    if (l) h += chip('💲 ' + esc(l[0]), lc.de === 'ficha' ? 'Lista de precios de su ficha en Yiqi' : lc.de === 'pedido' ? 'Su ficha de Yiqi no tiene lista: es la de su último pedido' : 'Su ficha de Yiqi no tiene lista: sale de su nombre');
+    if (l) h += chip('💲 ' + esc(l[0]), lc.de === 'pedido' ? 'Lista de su último pedido' : lc.de === 'ficha' ? 'No tiene pedidos: es la lista de su ficha en Yiqi' : 'Sin pedidos ni lista en la ficha: sale de su nombre');
     const ee = String((F.ped && F.ped.PEDI_ESTADO_DEL_ENVIO) || '').split('\n')[0].trim();
     if (ee) h += chip((/^RETIRA/i.test(ee) ? '🏬 ' : '🚚 ') + esc(ee.replace(/^ENVIAR\s*-\s*/i, '').slice(0, 34)), 'Cómo recibió su último pedido' + (F.ped.PEDI_DIRECCION_DE_ENVIO ? ': ' + F.ped.PEDI_DIRECCION_DE_ENVIO : ''));
     if (F.ped) h += `<button type="button" class="ch-ficha-rep" onclick="_chRepetirUltimo()" title="Suma al pedido los productos de su último pedido de Yiqi">🔁 Repetir último (N° ${esc(F.ped.PEDI_NUMERO_SOLO)}${F.ped.PEDI_FECHA ? ' · ' + fmtF(F.ped.PEDI_FECHA) : ''})</button>`;
