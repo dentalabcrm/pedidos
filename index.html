@@ -29894,8 +29894,16 @@ _invTemaBoton();
   // Envuelve el vínculo con el cliente de Yiqi
   const vincOrig = window._chVincular;
   if (typeof vincOrig === 'function') window._chVincular = async function(cli, silencioso){
+    const habia = !!window._presuClienteYiqi;
     const r = vincOrig.apply(this, arguments);
-    if (!cli) { F = null; cargandoId = null; return r; }
+    if (!cli) {
+      F = null; cargandoId = null;
+      // Sin cliente el catálogo vuelve a Lista 1 (la de siempre), si había un cliente con su lista
+      if (habia && typeof cambiarListaAdmin === 'function' && !(_adminVistaPrecio === 'normal' && listaActiva === 'p1')) {
+        try { cambiarListaAdmin(1); toast('💲 Sin cliente: el catálogo volvió a Lista 1'); } catch (e) {}
+      }
+      return r;
+    }
     if (F && F.id === cli.id) return r;
     if (typeof window._yqcQuery !== 'function') return r;
     F = null; cargandoId = cli.id;
