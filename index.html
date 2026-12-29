@@ -11936,6 +11936,15 @@ document.addEventListener('keydown', (e) => {
   .yqc-crm .yqc-okc{color:#059669}
   .yqc-crm .yqc-warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
   .yqc-crm .yqc-log{background:#f8fafc;border-color:#e2e8f0;color:#334155}
+  .yqc-adj-zona{border:2px dashed #cbd5e1;border-radius:10px;padding:12px;text-align:center;cursor:pointer;color:#475569;font-size:13px;background:#f8fafc;transition:all .15s}
+  .yqc-adj-zona:hover,.yqc-adj-zona:focus{border-color:#0d9488;color:#0f766e;outline:none}
+  .yqc-adj-zona.on{border-color:#0d9488;background:#ccfbf1;color:#0f766e}
+  .yqc-adj-zona small{color:#94a3b8;font-size:11.5px}
+  .yqc-adj-lista{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+  .yqc-adj-it{display:inline-flex;align-items:center;gap:5px;background:#f0fdfa;border:1px solid #99f6e4;color:#134e4a;border-radius:999px;padding:3px 6px 3px 10px;font-size:12px;font-weight:600}
+  .yqc-adj-it small{color:#64748b;font-weight:500}
+  .yqc-adj-it button{border:none;background:transparent;color:#64748b;cursor:pointer;font-size:12px;padding:0 3px}
+  .yqc-adj-it button:hover{color:#dc2626}
   .yqc-crm .yqc-btn.sec{background:#f1f5f9;color:#334155;border:1px solid #cbd5e1}
   .yqc-btn.azul{background:#2563eb;white-space:nowrap;padding:8px 12px;font-size:12.5px}
   .yqc-btn.violeta{background:linear-gradient(135deg,#7c3aed,#9333ea)}
@@ -12198,6 +12207,12 @@ document.addEventListener('keydown', (e) => {
       ${fila('Estado de pago', `<select id="yqc-pago">${PAGO.map(x => `<option value="${esc(x)}">${esc(x || '— Sin especificar —')}</option>`).join('')}</select>`)}
       <div class="yqc-sec">💲 Cobro del envío (servicio del pedido)</div>
       <div class="yqc-dos3"><label class="yqc-chk"><input type="checkbox" id="yqc-env-on" ${env.activo ? 'checked' : ''}> Cobrar envío</label><select id="yqc-env-seyi" onchange="var c=document.getElementById('yqc-env-on');if(c)c.checked=true;">${opts(SEYI, env.seyi)}</select><input id="yqc-env-monto" inputmode="numeric" placeholder="Monto final" value="${env.monto || ''}" oninput="var c=document.getElementById('yqc-env-on');if(c)c.checked=(this.value.replace(/[^0-9]/g,'')!=='');"></div>
+      <div class="yqc-sec">📎 Archivos para el mail al depósito</div>
+      <div id="yqc-adj-zona" class="yqc-adj-zona" tabindex="0" title="Hacé clic o arrastrá archivos acá">
+        <div class="yqc-adj-txt">📎 Arrastrá acá PDF, fotos, Word, Excel… o <u>hacé clic para elegir</u><br><small>Se adjuntan al mail al depósito, junto con el PDF del presupuesto</small></div>
+        <input type="file" id="yqc-adj-input" multiple style="display:none">
+      </div>
+      <div id="yqc-adj-lista" class="yqc-adj-lista"></div>
       <div class="yqc-sec">📦 Productos (${items.length}) · Total ${money(total)}</div>
       <div class="yqc-tw"><table class="yqc-t"><thead><tr><th>SKU</th><th>Producto</th><th class="n">Cant.</th><th class="n">P. unit.</th><th class="n">Subtotal</th><th>Yiqi</th></tr></thead>
       <tbody id="yqc-items">${items.map((i, k) => `<tr data-k="${k}"><td>${esc(i.sku)}</td><td>${esc(i.nombre)}</td><td class="n">${i.qty}</td><td class="n">${money(i.precio)}</td><td class="n">${money(i.qty * i.precio)}</td><td data-id>⏳</td></tr>`).join('')}</tbody></table></div>
@@ -12208,11 +12223,22 @@ document.addEventListener('keydown', (e) => {
     bd.classList.add('yqc-crm');
     $('yqc-cancel').onclick = () => cerrar('yqc-ped');
     $('yqc-go').onclick = () => confirmarYCargar(items);
+    // Archivos para el mail al depósito: clic o arrastrar (a la zona o a cualquier parte de la ventana)
+    _adj = []; adjPintar();
+    { const z = $('yqc-adj-zona'), inp = $('yqc-adj-input');
+      z.onclick = () => inp.click();
+      z.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+      inp.onchange = () => { adjSumar(inp.files); inp.value = ''; };
+      const conArchivos = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+      bd.addEventListener('dragover', e => { if (!conArchivos(e)) return; e.preventDefault(); z.classList.add('on'); });
+      bd.addEventListener('dragleave', e => { if (!bd.contains(e.relatedTarget)) z.classList.remove('on'); });
+      bd.addEventListener('drop', e => { if (!conArchivos(e)) return; e.preventDefault(); e.stopPropagation(); z.classList.remove('on'); adjSumar(e.dataTransfer.files); });
+    }
     $('yqc-go-auto').onclick = () => {
       const ee = val('yqc-estenv');
       if (!ee) { toast('⚠ Para hacerlo todo junto elegí el Estado del envío: RETIRA o ENVIAR', 'warn'); const s = $('yqc-estenv'); if (s) { s.focus(); s.classList.add('yqc-marca'); setTimeout(() => s.classList.remove('yqc-marca'), 1600); } return; }
       if (!(window.gmailApi && window.gmailApi.isConnected && window.gmailApi.isConnected())) { toast('⚠ Gmail no está conectado: conectalo (botón de Gmail) para que el mail salga solo', 'warn'); try { window.gmailApi && window.gmailApi.requestToken && window.gmailApi.requestToken(); } catch (e) {} return; }
-      confirmarYCargar(items, true);
+      abrirResumenAuto(items);
     };
     $('yqc-nuevo-cli').onclick = () => abrirCliente(c => elegirCliente(c));
     // Lo que el admin toca a mano no se pisa con el autocompletado
@@ -12259,6 +12285,120 @@ document.addEventListener('keydown', (e) => {
     catch (e) { toast('⚠ ' + e.message, 'warn'); }
     pintarIds(items);
     habilitar();
+  }
+
+  // ── Resumen antes de "⚡ Cargar + mail + envío": se revisa y se corrige todo en un solo lugar ──
+  const DIAS_N = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+  const isoDe = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function fechaSugerida(){
+    const txt = (val('yqc-obs') + ' ' + val('yqc-obs-dia')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+    const m = txt.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+    // Si la fecha escrita ya pasó (ej. observaciones copiadas de un pedido anterior), no se usa
+    let vieja = false;
+    if (m) { const d = new Date(hoy.getFullYear(), +m[2] - 1, +m[1], 12); if (d < hoy && hoy - d > 180 * 864e5) d.setFullYear(d.getFullYear() + 1); if (!isNaN(d) && d >= hoy) return isoDe(d); vieja = true; }
+    const dn = vieja ? -1 : DIAS_N.findIndex(n => new RegExp('\\b' + n + '\\b').test(txt));
+    if (dn >= 0) { const d = new Date(hoy); let k = (dn - d.getDay() + 7) % 7; if (k === 0) k = 0; d.setDate(d.getDate() + k); return isoDe(d); }
+    const d = new Date(hoy); d.setDate(d.getDate() + 1); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return isoDe(d);
+  }
+  function abrirResumenAuto(items){
+    const incl = items.filter(i => _ids[i.sku]);
+    const _dtoG = typeof descuentoGlobalPctCarrito === 'function' ? descuentoGlobalPctCarrito() : 0;
+    const envMonto = parseFloat(String(val('yqc-env-monto')).replace(/\./g, '').replace(',', '.')) || 0;
+    const tot = incl.reduce((s, i) => s + i.qty * i.precio, 0) * (1 - _dtoG / 100) + (($('yqc-env-on').checked || envMonto > 0) ? envMonto : 0);
+    const optsDe = id => Array.from(($(id) || {}).options || []).map(o => `<option value="${esc(o.value)}"${o.selected ? ' selected' : ''}>${esc(o.text)}</option>`).join('');
+    const esEnv = val('yqc-estenv') === 'ENVIAR';
+    const trAct = val('yqc-env-tr') || val('yqc-obs-tr');
+    const cobros = [['', '— Lo que diga el pedido —'], ['transferencia', '🔗 Transferencia / Link'], ['si', '💵 Cobrar en efectivo'], ['dolares', '💲 Cobrar en dólares'], ['espera', '⏳ A confirmar'], ['solo_entregar', '📦 Solo entregar'], ['cuenta_corriente', '🏛 Cuenta corriente']];
+    const f = (l, h) => `<div class="yqc-row"><label>${l}</label><div>${h}</div></div>`;
+    const bd = modal('yqc-resumen', '⚡ Revisá antes de hacer todo', `
+      <div class="yqc-box col" style="gap:4px">
+        <div style="font-size:15px;font-weight:800">${esc(_cli.CLIE_NOMBRE || _cli.CLIE_RAZON_SOCIAL || '')}</div>
+        <div style="font-size:12.5px;color:#475569">${incl.length} producto${incl.length !== 1 ? 's' : ''} · Total aprox. <b>${money(tot)}</b>${_adj.length ? ` · 📎 ${_adj.length} archivo${_adj.length > 1 ? 's' : ''} para el mail` : ''}${items.length > incl.length ? ` · <span style="color:#dc2626">${items.length - incl.length} sin ID de Yiqi (quedan afuera)</span>` : ''}</div>
+      </div>
+      ${f('Entrega', `<select id="yr-tipo"><option value="RETIRA"${!esEnv ? ' selected' : ''}>🏬 RETIRA (no se anota en Envíos)</option><option value="ENVIAR"${esEnv ? ' selected' : ''}>🚚 ENVIAR (se anota en Envíos Dentalab)</option></select>`)}
+      <div id="yr-env">
+        <div class="yqc-sec">🚚 Envío</div>
+        ${f('Transporte', `<select id="yr-tr"><option value="">— Elegir —</option>${optsDe('yqc-env-tr')}</select>`)}
+        ${f('Fecha de envío', `<input type="date" id="yr-fecha" value="${fechaSugerida()}">`)}
+        ${f('Horario', `<input id="yr-hor" value="${esc(val('yqc-obs-hor') || '12 a 18 hs')}">`)}
+        ${f('Dirección', `<input id="yr-dir" value="${esc(val('yqc-dir'))}" placeholder="Calle 1234">`)}
+        ${f('Ciudad / Localidad', `<input id="yr-ciu" value="${esc(val('yqc-ciu') || val('yqc-loc'))}">`)}
+        ${f('CP / Provincia', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input id="yr-cp" value="${esc(val('yqc-cp'))}" placeholder="CP"><input id="yr-prov" value="${esc(val('yqc-prov'))}" placeholder="Provincia"></div>`)}
+        ${f('Cobro al entregar', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><select id="yr-cobro">${cobros.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><input id="yr-monto" inputmode="numeric" placeholder="Monto" style="display:none"></div>`)}
+      </div>
+      <div class="yqc-sec">📄 Pedido</div>
+      ${f('Estado de pago', `<select id="yr-pago">${optsDe('yqc-pago')}</select>`)}
+      <div class="yqc-lbl">Observaciones</div>
+      <textarea id="yr-obs" style="min-height:70px">${esc(val('yqc-obs'))}</textarea>
+      <div class="yqc-hint" style="margin-top:8px">Al confirmar: se carga el pedido en Yiqi, sale el mail al depósito por Gmail${esEnv ? ' y se anota el envío con estos datos' : ''}.</div>`,
+      `<span></span><span style="display:flex;gap:8px"><button class="yqc-btn sec" id="yr-volver">← Volver</button><button class="yqc-btn ok" id="yr-ok">⚡ Confirmar y hacer todo</button></span>`);
+    bd.classList.add('yqc-crm');
+    const tr = $('yr-tr'); if (trAct && !Array.from(tr.options).some(o => o.value === trAct)) tr.add(new Option(trAct, trAct)); if (trAct) tr.value = trAct;
+    const sync = () => { const e = $('yr-tipo').value === 'ENVIAR'; $('yr-env').style.display = e ? '' : 'none'; $('yr-ok').textContent = e ? '⚡ Confirmar y hacer todo' : '⚡ Confirmar: cargar + mail'; };
+    $('yr-tipo').onchange = sync; sync();
+    // La fecha de las observaciones ("ENVIAR JUEVES 17/12") sigue a la fecha de envío elegida
+    const DIAS_M = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+    const RX_F = /((?:ENVIAR|ENTREGAR|D[IÍ]A)\s*:?\s*)(?:(?:LUNES|MARTES|MI[EÉ]RCOLES|JUEVES|VIERNES|S[AÁ]BADO|DOMINGO)\s*)?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/i;
+    const fechaEnObs = () => {
+      const v = $('yr-fecha').value; if (!v) return false;
+      const d = new Date(v + 'T12:00:00'), ta = $('yr-obs');
+      if (!RX_F.test(ta.value)) return false;
+      const nuevo = ta.value.replace(RX_F, (m0, pre) => pre + DIAS_M[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1));
+      if (nuevo === ta.value) return false;
+      ta.value = nuevo; return true;
+    };
+    $('yr-fecha').addEventListener('change', fechaEnObs);
+    if ($('yr-tipo').value === 'ENVIAR' && fechaEnObs()) {
+      const h = document.createElement('div'); h.className = 'yqc-hint'; h.style.color = '#b45309';
+      h.textContent = '✏️ Las observaciones tenían otra fecha (copiada del pedido anterior): las actualicé con la fecha de envío.';
+      $('yr-obs').insertAdjacentElement('afterend', h);
+    }
+    $('yr-cobro').onchange = () => { $('yr-monto').style.display = /^(si|dolares)$/.test($('yr-cobro').value) ? '' : 'none'; };
+    $('yr-volver').onclick = () => cerrar('yqc-resumen');
+    $('yr-ok').onclick = () => {
+      const envia = $('yr-tipo').value === 'ENVIAR';
+      if (envia && !$('yr-fecha').value) { toast('⚠ Elegí la fecha de envío', 'warn'); $('yr-fecha').focus(); return; }
+      if (envia && !$('yr-dir').value.trim()) { toast('⚠ Falta la dirección de envío', 'warn'); $('yr-dir').focus(); return; }
+      // Lo corregido vuelve a la ventana del pedido (así se carga igual en Yiqi)
+      const dirAntes = val('yqc-dir');
+      setVal('yqc-estenv', $('yr-tipo').value, true); $('yqc-estenv').dispatchEvent(new Event('change'));
+      if (envia) {
+        const t = $('yr-tr').value, s = $('yqc-env-tr');
+        if (t) { if (!Array.from(s.options).some(o => o.value === t)) s.add(new Option(t, t)); s.value = t; }
+        setVal('yqc-dir', $('yr-dir').value.trim(), true); setVal('yqc-ciu', $('yr-ciu').value.trim(), true);
+        setVal('yqc-cp', $('yr-cp').value.trim(), true); setVal('yqc-prov', $('yr-prov').value.trim(), true);
+        if ($('yr-hor').value.trim()) setVal('yqc-obs-hor', $('yr-hor').value.trim(), true);
+      }
+      $('yqc-pago').value = $('yr-pago').value; _tocados.add('yqc-pago');
+      $('yqc-obs').value = $('yr-obs').value; _tocados.add('yqc-obs');
+      window._flujoResumen = envia ? { fecha: $('yr-fecha').value, horario: $('yr-hor').value.trim(), dir: $('yr-dir').value.trim(), ciu: $('yr-ciu').value.trim(),
+        dirCambio: $('yr-dir').value.trim() !== dirAntes, transporte: $('yr-tr').value, cobro: $('yr-cobro').value, monto: $('yr-monto').value.replace(/\D/g, '') } : null;
+      cerrar('yqc-resumen');
+      confirmarYCargar(items, true, true);
+    };
+    setTimeout(() => $('yr-tipo')?.focus(), 50);
+  }
+
+  // ── Archivos para adjuntar al mail al depósito ──
+  let _adj = [];
+  const MAX_ADJ = 20 * 1024 * 1024, MAX_TOT = 24 * 1024 * 1024;
+  const pesoTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  function adjSumar(files){
+    Array.from(files || []).forEach(f => {
+      if (f.size > MAX_ADJ) { toast('⚠ ' + f.name + ' pesa más de 20 MB: Gmail no lo deja mandar', 'warn'); return; }
+      if (_adj.some(a => a.name === f.name && a.size === f.size)) return;
+      _adj.push(f);
+    });
+    const tot = _adj.reduce((a, f) => a + f.size, 0);
+    if (tot > MAX_TOT) toast('⚠ Entre todos los archivos pesan ' + pesoTxt(tot) + ': Gmail admite hasta 25 MB por mail (con el PDF del presupuesto incluido)', 'warn');
+    adjPintar();
+  }
+  function adjPintar(){
+    const l = $('yqc-adj-lista'); if (!l) return;
+    const ico = n => /\.pdf$/i.test(n) ? '📄' : /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(n) ? '🖼' : /\.(docx?|odt|rtf)$/i.test(n) ? '📝' : /\.(xlsx?|ods|csv)$/i.test(n) ? '📊' : '📎';
+    l.innerHTML = _adj.map((f, i) => `<span class="yqc-adj-it" title="${esc(f.name)}">${ico(f.name)} ${esc(f.name.length > 38 ? f.name.slice(0, 35) + '…' : f.name)} <small>${pesoTxt(f.size)}</small><button type="button" data-adj-x="${i}" title="Quitar">✕</button></span>`).join('');
+    l.querySelectorAll('[data-adj-x]').forEach(b => b.onclick = e => { e.stopPropagation(); _adj.splice(+b.dataset.adjX, 1); adjPintar(); });
   }
 
   function pistaLista(){
@@ -12447,7 +12587,7 @@ document.addEventListener('keydown', (e) => {
     return tr ? 'ENVIAR - ' + tr + (tipo ? ' (' + tipo + ')' : '') : 'ENVIAR';
   }
 
-  async function confirmarYCargar(items, auto){
+  async function confirmarYCargar(items, auto, sinConfirmar){
     const falta = faltaParaCargar();
     if (falta) { toast('⚠ ' + falta, 'warn'); if (!_cli) { $('yqc-cq-q')?.focus(); const q = $('yqc-cq-q'); if (q) { q.classList.add('yqc-marca'); setTimeout(() => q.classList.remove('yqc-marca'), 1600); } } return; }
     const incl = items.filter(i => _ids[i.sku]);
@@ -12468,7 +12608,7 @@ document.addEventListener('keydown', (e) => {
       `Total aprox.: ${money(tot)}\n` +
       (auto ? `\n⚡ Después, solo: mail al depósito por Gmail` + (/^RETIRA/i.test(estadoEnvioFinal()) ? ` (es RETIRA: no se anota en Envíos)` : ` y se anota en Envíos Dentalab`) + `\n` : '') +
       `\n¿Confirmás?`;
-    if (!(await confirmar(txt, { titulo: auto ? '⚡ Cargar + mail + envío' : '📤 Cargar pedido en Yiqi', ok: auto ? 'Sí, hacer todo' : 'Sí, cargar pedido' }))) return;
+    if (!sinConfirmar && !(await confirmar(txt, { titulo: auto ? '⚡ Cargar + mail + envío' : '📤 Cargar pedido en Yiqi', ok: auto ? 'Sí, hacer todo' : 'Sí, cargar pedido' }))) return;
     const datosMail = { cliente: _cli.CLIE_NOMBRE || _cli.CLIE_RAZON_SOCIAL || '', vendedor: $('yqc-veha').selectedOptions[0].text,
       origen: $('yqc-exte').selectedOptions[0].text, envio: estadoEnvioFinal(), pago: val('yqc-pago'), cond: ($('yqc-cove').selectedOptions[0] || {}).text || '', obs: val('yqc-obs'), auto: !!auto };
 
@@ -12555,6 +12695,7 @@ document.addEventListener('keydown', (e) => {
         ${totalYiqi != null ? `<div style="margin-top:8px;font-weight:700">Total en Yiqi: ${money(totalYiqi)}</div>` : ''}
         ${dif ? `<div class="yqc-warn" style="text-align:left">⚠ El total de Yiqi (${money(totalYiqi)}) no coincide con el del catálogo (${money(totalEsperado)}). Revisalo en Yiqi.</div>` : ''}
         ${excl.length ? `<div class="yqc-warn" style="text-align:left">⚠ Quedaron afuera (sin ID de Yiqi): ${excl.map(i => esc(i.sku + ' ' + i.nombre)).join(', ')}</div>` : ''}
+        ${_adj.length ? `<div style="color:#0f766e;font-size:12.5px;margin-top:8px;font-weight:700">📎 ${_adj.length} archivo${_adj.length > 1 ? 's' : ''} para adjuntar al mail al depósito</div>` : ''}
         <div style="color:#64748b;font-size:12px;margin-top:8px">Ya aparece en la pestaña Pedidos del CRM (lee Yiqi en vivo).</div>
       </div>`;
     m.querySelector('.yqc-foot').innerHTML = `<span style="display:flex;gap:8px;flex-wrap:wrap">
@@ -12564,7 +12705,8 @@ document.addEventListener('keydown', (e) => {
       <button class="yqc-btn ok" id="yqc-fin">Listo</button>`;
     if (numero) $('yqc-copy').onclick = () => { try { navigator.clipboard.writeText(String(numero)).catch(() => {}); toast('📋 N° ' + numero + ' copiado', 'ok'); } catch (e) {} };
     $('yqc-pdf').onclick = () => pdfPedido(id, $('yqc-pdf'));
-    const abrirMail = (cerrarExito) => { if (cerrarExito) cerrar('yqc-ped'); if (window.depAbrirMailDeposito) window.depAbrirMailDeposito(numero, datosMail || {}); else toast('El panel del depósito todavía se está cargando, probá en un segundo', 'warn'); };
+    const adjPedido = _adj.slice();
+    const abrirMail = (cerrarExito) => { if (adjPedido.length) window._adjMailPend = { files: adjPedido, ts: Date.now() }; if (cerrarExito) cerrar('yqc-ped'); if (window.depAbrirMailDeposito) window.depAbrirMailDeposito(numero, datosMail || {}); else toast('El panel del depósito todavía se está cargando, probá en un segundo', 'warn'); };
     if ($('yqc-mail-dep')) $('yqc-mail-dep').onclick = () => abrirMail(true);
     $('yqc-fin').onclick = () => cerrar('yqc-ped');
     toast('✅ Pedido ' + (numero ? 'N° ' + numero + ' ' : '') + 'cargado en Yiqi', 'ok');
@@ -12574,7 +12716,8 @@ document.addEventListener('keydown', (e) => {
     if (hayAvisos) toast('⚠ Revisá los avisos del pedido (quedan abajo del mail)', 'warn');
     if (datosMail && datosMail.auto) {
       if (hayAvisos) toast('⏸ Frené el modo automático por los avisos del pedido: revisalos y mandá el mail a mano', 'warn');
-      else if (typeof window._flujoAutoIniciar === 'function') window._flujoAutoIniciar({ id, numero, cliente: datosMail.cliente, retira: /^RETIRA/i.test(datosMail.envio || '') });
+      else if (typeof window._flujoAutoIniciar === 'function') window._flujoAutoIniciar({ id, numero, cliente: datosMail.cliente, retira: /^RETIRA/i.test(datosMail.envio || ''), res: window._flujoResumen || null });
+      window._flujoResumen = null;
     }
     setTimeout(() => {
       abrirMail(!hayAvisos);
@@ -16193,7 +16336,7 @@ function openGCalModal(pedido) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
         <div>
           <label style="font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.8px;text-transform:uppercase;display:block;margin-bottom:6px;">💰 COBRO</label>
-          <select id="gcal-cobro" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;outline:none;" onchange="(function(v){const w=backdrop.querySelector('#gcal-cobro-custom-wrap');if(w)w.style.display=v==='custom'?'block':'none';})(this.value)">
+          <select id="gcal-cobro" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;outline:none;" onchange="(function(v){const w=document.getElementById('gcal-cobro-custom-wrap');if(w)w.style.display=v==='custom'?'block':'none';})(this.value)">
             <option value="" ${_cobroDefaultDirect===''?'selected':''} style="color:var(--text3);">— Sin especificar —</option>
             <option value="transferencia" ${_cobroDefaultDirect==='transferencia'?'selected':''}>🔗 Transferencia / Link</option>
             <option value="si" ${(_cobroDefaultDirect==='si'||_cobroDefaultDirect==='no'||_cobroDefaultDirect==='tarjeta'||_cobroDefaultDirect==='a_confirmar')?'selected':''}>💵 Cobrar en efectivo</option>
@@ -29611,6 +29754,16 @@ _invTemaBoton();
     if (!bd || !document.body.contains(bd)) { F = null; return; }
     let anot = {}; try { anot = JSON.parse(localStorage.getItem(LS_ANOT) || '{}') || {}; } catch (e) {}
     if (anot[nro]) { window._flujoAutoFrenar('El pedido N° ' + nro + ' ya se había anotado en Envíos: no lo anoto de nuevo'); return; }
+    // Lo que se revisó en el resumen manda sobre lo que trajo el PDF
+    const rs = F.res;
+    if (rs) {
+      const pone = (sel, v) => { const el = bd.querySelector(sel); if (!el || v == null || v === '') return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      pone('#gcal-fecha', rs.fecha);
+      if (rs.transporte) pone('#gcal-transporte', rs.transporte);
+      pone('#gcal-rango', rs.horario);
+      if (rs.dirCambio || !(bd.querySelector('#gcal-direccion')?.value || '').trim()) pone('#gcal-direccion', rs.dir + (rs.ciu ? ', ' + rs.ciu : ''));
+      if (rs.cobro) { pone('#gcal-cobro', rs.cobro); if (rs.monto) pone(rs.cobro === 'dolares' ? '#gcal-monto-usd' : '#gcal-monto', rs.monto); }
+    }
     const dir = (bd.querySelector('#gcal-direccion')?.value || '').trim();
     const fecha = (bd.querySelector('#gcal-fecha')?.value || '').trim();
     if (!dir || !fecha) {
@@ -30017,6 +30170,24 @@ _invTemaBoton();
   .ch-ficha-rep{align-self:center;margin-left:4px;font-size:11.5px;font-weight:800;border:1px solid #0284c7;color:#0284c7;background:transparent;border-radius:999px;padding:3px 10px;cursor:pointer;white-space:nowrap;font-family:inherit;}
   .ch-ficha-rep:hover{background:#0284c7;color:#fff;}`;
   document.head.appendChild(st);
+})();
+</script>
+<script>
+// v25.445: los archivos cargados en "Nuevo Pedido en Yiqi" se suman solos al mail al depósito
+(function(){
+  new MutationObserver(muts => {
+    const p = window._adjMailPend; if (!p) return;
+    muts.forEach(mu => mu.addedNodes.forEach(n => {
+      if (n.nodeType !== 1 || n.id !== 'ped-modal-bd') return;
+      window._adjMailPend = null;
+      if (Date.now() - p.ts > 30 * 60 * 1000) return; // archivos viejos: no se usan
+      setTimeout(() => {
+        if (!document.body.contains(n) || typeof window._handleEnvDrop !== 'function') return;
+        window._handleEnvDrop({ dataTransfer: { files: p.files } });
+        try { showToast('📎 ' + p.files.length + ' archivo' + (p.files.length > 1 ? 's' : '') + ' adjuntado' + (p.files.length > 1 ? 's' : '') + ' al mail', 'ok'); } catch (e) {}
+      }, 350);
+    }));
+  }).observe(document.body, { childList: true });
 })();
 </script>
 </body>
