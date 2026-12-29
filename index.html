@@ -29830,7 +29830,7 @@ _invTemaBoton();
     } catch (e) { console.warn('[ficha cliente]', e); }
     let ped = null;
     try {
-      const cols = ['ID', 'PEDI_NUMERO_SOLO', 'PEDI_FECHA', 'DESC_ESTADO', 'PEDI_ESTADO_DEL_ENVIO', 'PEDI_DIRECCION_DE_ENVIO', 'PEDI_CIUDAD_DE_ENVIO', 'PEDI_LOCALIDAD_DE_ENVIO', 'PEDI_PROVINCIA_DE_ENVIO', 'PEDI_CODIGO_POSTAL_DE_ENV'].map((f, i) => f === 'PEDI_NUMERO_SOLO' ? { field: f, title: f, order: i + 1, sortDirection: 'DESC', sortOrder: 1 } : { field: f, title: f, order: i + 1 });
+      const cols = ['ID', 'PEDI_NUMERO_SOLO', 'PEDI_FECHA', 'DESC_ESTADO', 'LIDP_ID_LIDP', 'PEDI_ESTADO_DEL_ENVIO', 'PEDI_DIRECCION_DE_ENVIO', 'PEDI_CIUDAD_DE_ENVIO', 'PEDI_LOCALIDAD_DE_ENVIO', 'PEDI_PROVINCIA_DE_ENVIO', 'PEDI_CODIGO_POSTAL_DE_ENV'].map((f, i) => f === 'PEDI_NUMERO_SOLO' ? { field: f, title: f, order: i + 1, sortDirection: 'DESC', sortOrder: 1 } : { field: f, title: f, order: i + 1 });
       const j = await Q('PEDIDO', { page: 1, pageSize: 8, columns: cols, filters: [{ columnName: 'CLIE_ID_CLIE', operator: '=', value: Number(id) }] });
       ped = ((j && j.data) || []).filter(o => !/anulad|cancelad|rechazad|baja/i.test(o.DESC_ESTADO || ''))[0] || null;
     } catch (e) { console.warn('[ficha cliente] último pedido', e); }
@@ -29848,13 +29848,33 @@ _invTemaBoton();
       }
     } catch (e) {}
   }
+  // Lista del cliente: la de su ficha; si la ficha no tiene, la de su último pedido; si tampoco, por el nombre ("(REVENDEDOR)", "MAYORISTA")
+  function listaCliente(f){
+    if (!f) return null;
+    const a = Number(f.cli && f.cli.LIDP_ID_LIDP); if (LISTA[a]) return { id: a, de: 'ficha' };
+    const b = Number(f.ped && f.ped.LIDP_ID_LIDP); if (LISTA[b]) return { id: b, de: 'pedido' };
+    const n = String(f.n || '');
+    if (/mayorista/i.test(n)) return { id: 31, de: 'nombre' };
+    if (/revendedor|reventa/i.test(n)) return { id: 2, de: 'nombre' };
+    return null;
+  }
+  // Precio de hoy de un producto en la lista del cliente (Reventa = p3, Mayorista = p4; si no, lo que muestra el catálogo)
+  function precioHoyCliente(it, lc){
+    if (!it) return 0;
+    if (lc && lc.id === 2 && it.p3) return it.p3;
+    if (lc && lc.id === 31 && it.p4) return it.p4;
+    try { return precioDe(it); } catch (e) { return 0; }
+  }
+  function ponerListaCliente(lc){
+    const l = lc && LISTA[lc.id]; if (!l || !(l[1] === 3 || l[1] === 4) || typeof cambiarListaAdmin !== 'function') return false;
+    const ya = (l[1] === 3 && _adminVistaPrecio === 'reventa') || (l[1] === 4 && _adminVistaPrecio === 'mayorista');
+    if (!ya) cambiarListaAdmin(l[1]);
+    return !ya;
+  }
   function aplicar(f){
     // Lista del cliente: solo Reventa y Mayorista cambian el catálogo solos (Lista 1/2 depende de cómo pague)
-    const l = LISTA[Number(f.cli.LIDP_ID_LIDP)];
-    if (l && (l[1] === 3 || l[1] === 4) && typeof cambiarListaAdmin === 'function') {
-      const ya = (l[1] === 3 && _adminVistaPrecio === 'reventa') || (l[1] === 4 && _adminVistaPrecio === 'mayorista');
-      if (!ya) { cambiarListaAdmin(l[1]); toast(`💲 ${f.n}: es cliente ${l[0]}, el catálogo pasó a esa lista`); }
-    }
+    const lc = listaCliente(f), l = lc && LISTA[lc.id];
+    if (ponerListaCliente(lc)) toast(`💲 ${f.n}: es cliente ${l[0]}${lc.de === 'pedido' ? ' (por su último pedido)' : lc.de === 'nombre' ? ' (por su nombre)' : ''}, el catálogo pasó a esa lista`);
     // Dirección de envío: la de su último pedido (o la de su ficha), solo en campos vacíos
     const p = f.ped || {};
     const poner = (id, v) => { const el = document.getElementById(id); v = String(v || '').trim(); if (!el || !v || String(el.value || '').trim()) return false;
@@ -29892,8 +29912,8 @@ _invTemaBoton();
     const chip = (t, tit, st) => `<span class="ch-ficha-chip" title="${esc(tit)}"${st ? ` style="${st}"` : ''}>${t}</span>`;
     const iva = COIV[Number(F.cli.COIV_ID_COIV)];
     if (iva) h += Number(F.cli.COIV_ID_COIV) === 2 ? chip('🧾 Factura A', 'Responsable Inscripto: lleva Factura A', 'background:#fef3c7;color:#92400e;border-color:#f59e0b;') : chip(esc(iva), 'Condición de IVA en Yiqi');
-    const l = LISTA[Number(F.cli.LIDP_ID_LIDP)];
-    if (l) h += chip('💲 ' + esc(l[0]), 'Lista de precios de su ficha en Yiqi');
+    const lc = listaCliente(F), l = lc && LISTA[lc.id];
+    if (l) h += chip('💲 ' + esc(l[0]), lc.de === 'ficha' ? 'Lista de precios de su ficha en Yiqi' : lc.de === 'pedido' ? 'Su ficha de Yiqi no tiene lista: es la de su último pedido' : 'Su ficha de Yiqi no tiene lista: sale de su nombre');
     const ee = String((F.ped && F.ped.PEDI_ESTADO_DEL_ENVIO) || '').split('\n')[0].trim();
     if (ee) h += chip((/^RETIRA/i.test(ee) ? '🏬 ' : '🚚 ') + esc(ee.replace(/^ENVIAR\s*-\s*/i, '').slice(0, 34)), 'Cómo recibió su último pedido' + (F.ped.PEDI_DIRECCION_DE_ENVIO ? ': ' + F.ped.PEDI_DIRECCION_DE_ENVIO : ''));
     if (F.ped) h += `<button type="button" class="ch-ficha-rep" onclick="_chRepetirUltimo()" title="Suma al pedido los productos de su último pedido de Yiqi">🔁 Repetir último (N° ${esc(F.ped.PEDI_NUMERO_SOLO)}${F.ped.PEDI_FECHA ? ' · ' + fmtF(F.ped.PEDI_FECHA) : ''})</button>`;
@@ -29924,8 +29944,11 @@ _invTemaBoton();
       if (s) ok.push({ s, qty, ant: pu > 0 ? Math.round(pu * (1 - bo / 100) * 100) / 100 : 0 }); else afuera.push((d.MATE_CODIGO || '?') + (d.MATE_NOMBRE ? ' ' + d.MATE_NOMBRE : ''));
     });
     if (!ok.length && !sinSku.length) { toast('⚠ Ninguno de los productos del pedido N° ' + ped.PEDI_NUMERO_SOLO + ' está en el catálogo', 'warn'); return; }
-    const modo = await elegirPrecios(ped, ok, sinSku, afuera);
+    const lc = listaCliente(F);
+    const modo = await elegirPrecios(ped, ok, sinSku, afuera, lc);
     if (!modo) return;
+    // El pedido queda en la lista del cliente (así "precios de hoy" son los de su lista, no los de Lista 1)
+    if (ponerListaCliente(lc)) toast('💲 El catálogo pasó a ' + LISTA[lc.id][0] + ', la lista del cliente');
     ok.forEach(x => {
       carrito.set(x.s, (carrito.get(x.s) || 0) + x.qty);
       try { if (modo === 'antes' && x.ant > 0) _preciosManualesCarrito.set(x.s, x.ant); } catch (e) {}
@@ -29942,9 +29965,10 @@ _invTemaBoton();
     toast(`✓ ${ok.length + sinSku.length} producto${ok.length + sinSku.length !== 1 ? 's' : ''} del pedido N° ${ped.PEDI_NUMERO_SOLO} sumados con los precios ${modo === 'antes' ? 'de ese pedido' : 'de hoy'}`);
   };
   // Ventana: precios de hoy o los de ese pedido
-  function elegirPrecios(ped, ok, sinSku, afuera){
+  function elegirPrecios(ped, ok, sinSku, afuera, lc){
     return new Promise(res => {
-      const hoyU = x => { try { const it = catalogoBySku.get(x.s); return it ? precioDe(it) : 0; } catch (e) { return 0; } };
+      const hoyU = x => precioHoyCliente(catalogoBySku.get(x.s), lc);
+      const nomL = lc && LISTA[lc.id] ? LISTA[lc.id][0] : '';
       const totHoy = ok.reduce((a, x) => a + hoyU(x) * x.qty, 0), conAnt = ok.filter(x => x.ant > 0);
       const totAnt = ok.reduce((a, x) => a + (x.ant > 0 ? x.ant : hoyU(x)) * x.qty, 0);
       const sinS = sinSku.reduce((a, x) => a + x.precio * x.qty, 0);
@@ -29957,14 +29981,14 @@ _invTemaBoton();
       bd.innerHTML = `<div style="background:var(--card,#fff);color:var(--text);border:1px solid var(--border);border-radius:16px;width:100%;max-width:560px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:inherit;">
         <div style="padding:18px 20px 8px;"><div style="font-size:17px;font-weight:800;">🔁 Repetir pedido N° ${esc(ped.PEDI_NUMERO_SOLO)}${ped.PEDI_FECHA ? ' · ' + fmtF(ped.PEDI_FECHA) : ''}</div>
         <div style="font-size:12.5px;color:var(--text3);margin-top:4px;">Se suman ${ok.length + sinSku.length} producto${ok.length + sinSku.length !== 1 ? 's' : ''} con las mismas cantidades. Elegí con qué precios.</div></div>
-        <div style="overflow-y:auto;padding:0 20px;font-size:12.5px;"><table style="width:100%;border-collapse:collapse;"><thead><tr style="color:var(--text3);font-size:11px;text-transform:uppercase;"><th style="text-align:left;font-weight:800;">Producto</th><th style="text-align:right;font-weight:800;">En ese pedido</th><th style="text-align:right;font-weight:800;">Hoy</th></tr></thead><tbody>${ok.map(fila).join('')}
+        <div style="overflow-y:auto;padding:0 20px;font-size:12.5px;"><table style="width:100%;border-collapse:collapse;"><thead><tr style="color:var(--text3);font-size:11px;text-transform:uppercase;"><th style="text-align:left;font-weight:800;">Producto</th><th style="text-align:right;font-weight:800;">En ese pedido</th><th style="text-align:right;font-weight:800;">Hoy${nomL ? ' (' + esc(nomL) + ')' : ''}</th></tr></thead><tbody>${ok.map(fila).join('')}
           ${sinSku.map(x => `<tr><td style="padding:3px 6px 3px 0;">${x.qty} × ${esc(x.n)} <small style="color:#7c3aed;">(sin SKU)</small></td><td style="text-align:right;padding:3px 6px;">${fm(x.precio)}</td><td style="text-align:right;padding:3px 0 3px 6px;color:var(--text3);">igual</td></tr>`).join('')}</tbody>
           <tfoot><tr style="font-weight:800;border-top:1px solid var(--border);"><td style="padding:6px 6px 0 0;">Total</td><td style="text-align:right;padding:6px 6px 0;">${fm(totAnt + sinS)}</td><td style="text-align:right;padding:6px 0 0 6px;">${fm(totHoy + sinS)}</td></tr></tfoot></table>
           ${afuera.length ? `<div style="margin-top:10px;color:#b45309;font-weight:700;">⚠ No se suman (ya no están en el catálogo): ${esc(afuera.join(', '))}</div>` : ''}
           ${!hayAnt ? `<div style="margin-top:10px;color:var(--text3);">Yiqi no devolvió los precios de ese pedido: solo se pueden usar los de hoy.</div>` : (conAnt.length < ok.length ? `<div style="margin-top:10px;color:var(--text3);">Los que no tienen precio de ese pedido van con el de hoy.</div>` : '')}
           <div style="margin-top:8px;color:var(--text3);font-size:11.5px;">Con "precios de ese pedido" quedan como precio puesto a mano: los ves con el lápiz y podés cambiarlos. Como todo precio a mano, se pierden si recargás la página.</div></div>
         <div style="display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--border);flex-wrap:wrap;">
-          <button type="button" data-m="hoy" style="${btn}background:#0284c7;color:#fff;">Precios de hoy · ${fm(totHoy + sinS)}</button>
+          <button type="button" data-m="hoy" style="${btn}background:#0284c7;color:#fff;">Precios de hoy${nomL ? ' (' + esc(nomL) + ')' : ''} · ${fm(totHoy + sinS)}</button>
           <button type="button" data-m="antes" ${hayAnt ? '' : 'disabled'} style="${btn}background:#16a34a;color:#fff;${hayAnt ? '' : 'opacity:.45;cursor:not-allowed;'}">Precios de ese pedido · ${fm(totAnt + sinS)}</button>
           <button type="button" data-m="" style="${btn}flex:0 0 auto;padding:12px 16px;background:transparent;color:var(--text);border:1px solid var(--border);">Cancelar</button>
         </div></div>`;
