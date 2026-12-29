@@ -29805,5 +29805,184 @@ _invTemaBoton();
   setInterval(() => { const b = document.getElementById('btn-pegar-pedido'); if (!b) return; let a = false; try { a = typeof esAdminCatalogo === 'function' && esAdminCatalogo(); } catch (e) {} const d = a ? '' : 'none'; if (b.style.display !== d) b.style.display = d; }, 1500);
 })();
 </script>
+<script>
+// ══ v25.444: Ficha del cliente en el presupuesto (solo admin) ══════════════════════════
+// Al elegir el cliente de Yiqi en "Cliente": se lee su ficha y su último pedido y
+//  · si su lista es Reventa o Mayorista, el catálogo pasa a esa lista solo;
+//  · muestra su condición de IVA (🧾 Factura A si es Responsable Inscripto) y cómo suele recibir (RETIRA / ENVIAR…);
+//  · completa la dirección de envío del pedido si está vacía;
+//  · botón "🔁 Repetir último pedido": suma al pedido los productos de su último pedido de Yiqi.
+(function(){
+  const COIV = { 1: 'Exento', 2: 'Responsable Inscripto', 5: 'Monotributista', 7: 'Consumidor Final' };
+  const LISTA = { 4: ['Lista 1', 1], 5: ['Lista 2', 2], 2: ['Reventa', 3], 31: ['Mayorista', 4], 3: ['Lista 3 Vendedores', 0], 168: ['Lista Web', 0] };
+  const esc = x => (typeof escHtml === 'function' ? escHtml(x) : String(x));
+  const toast = (m, t) => { try { showToast(m, t || 'ok'); } catch (e) {} };
+  const fmtF = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : ''; };
+  const col = f => ({ field: f, title: f });
+  let F = null, cargandoId = null; // F = { id, cli:{…}, ped:{…}|null }
+  const Q = (e, b) => window._yqcQuery(e, b);
+
+  async function leerFicha(id){
+    let cli = {};
+    try {
+      const j = await Q('CLIENTE', { page: 1, pageSize: 1, columns: ['ID', 'LIDP_ID_LIDP', 'COIV_ID_COIV', 'CLIE_DOMICILIO', 'CLIE_LOCALIDAD', 'CLIE_CP', 'CLIE_TE1', 'CLIE_MAIL'].map(col), filters: [{ columnName: 'ID', operator: '=', value: Number(id) }] });
+      cli = ((j && j.data) || [])[0] || {};
+    } catch (e) { console.warn('[ficha cliente]', e); }
+    let ped = null;
+    try {
+      const cols = ['ID', 'PEDI_NUMERO_SOLO', 'PEDI_FECHA', 'DESC_ESTADO', 'PEDI_ESTADO_DEL_ENVIO', 'PEDI_DIRECCION_DE_ENVIO', 'PEDI_CIUDAD_DE_ENVIO', 'PEDI_LOCALIDAD_DE_ENVIO', 'PEDI_PROVINCIA_DE_ENVIO', 'PEDI_CODIGO_POSTAL_DE_ENV'].map((f, i) => f === 'PEDI_NUMERO_SOLO' ? { field: f, title: f, order: i + 1, sortDirection: 'DESC', sortOrder: 1 } : { field: f, title: f, order: i + 1 });
+      const j = await Q('PEDIDO', { page: 1, pageSize: 8, columns: cols, filters: [{ columnName: 'CLIE_ID_CLIE', operator: '=', value: Number(id) }] });
+      ped = ((j && j.data) || []).filter(o => !/anulad|cancelad|rechazad|baja/i.test(o.DESC_ESTADO || ''))[0] || null;
+    } catch (e) { console.warn('[ficha cliente] último pedido', e); }
+    return { id, cli, ped };
+  }
+  function refrescar(){
+    try { window._chPintarCliLateral && window._chPintarCliLateral(); } catch (e) {}
+    try {
+      if (document.getElementById('pedido-full-backdrop')) {
+        const ae = document.activeElement && document.activeElement.id;
+        if (ae === 'pedido-presu-cliente' || ae === 'pf-busca') return; // no cortar lo que se está escribiendo
+        const c = document.getElementById('pedido-full-body'), sc = c ? c.scrollTop : 0;
+        abrirVistaCompletaPedido(true);
+        const c2 = document.getElementById('pedido-full-body'); if (c2) c2.scrollTop = sc;
+      }
+    } catch (e) {}
+  }
+  function aplicar(f){
+    // Lista del cliente: solo Reventa y Mayorista cambian el catálogo solos (Lista 1/2 depende de cómo pague)
+    const l = LISTA[Number(f.cli.LIDP_ID_LIDP)];
+    if (l && (l[1] === 3 || l[1] === 4) && typeof cambiarListaAdmin === 'function') {
+      const ya = (l[1] === 3 && _adminVistaPrecio === 'reventa') || (l[1] === 4 && _adminVistaPrecio === 'mayorista');
+      if (!ya) { cambiarListaAdmin(l[1]); toast(`💲 ${f.n}: es cliente ${l[0]}, el catálogo pasó a esa lista`); }
+    }
+    // Dirección de envío: la de su último pedido (o la de su ficha), solo en campos vacíos
+    const p = f.ped || {};
+    const poner = (id, v) => { const el = document.getElementById(id); v = String(v || '').trim(); if (!el || !v || String(el.value || '').trim()) return false;
+      if (el.tagName === 'SELECT') { const o = Array.from(el.options).find(x => x.value.toLowerCase() === v.toLowerCase() || x.text.toLowerCase() === v.toLowerCase()); if (!o) return false; el.value = o.value; } else el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+    const dir = p.PEDI_DIRECCION_DE_ENVIO || f.cli.CLIE_DOMICILIO;
+    if (poner('cf-direccion', dir)) {
+      poner('cf-ciudad', p.PEDI_CIUDAD_DE_ENVIO || p.PEDI_LOCALIDAD_DE_ENVIO || f.cli.CLIE_LOCALIDAD);
+      poner('cf-cp', p.PEDI_CODIGO_POSTAL_DE_ENV || f.cli.CLIE_CP);
+      poner('cf-provincia', p.PEDI_PROVINCIA_DE_ENVIO);
+    }
+    poner('cf-tel', f.cli.CLIE_TE1); poner('cf-email', f.cli.CLIE_MAIL);
+  }
+  // Envuelve el vínculo con el cliente de Yiqi
+  const vincOrig = window._chVincular;
+  if (typeof vincOrig === 'function') window._chVincular = async function(cli, silencioso){
+    const r = vincOrig.apply(this, arguments);
+    if (!cli) { F = null; cargandoId = null; return r; }
+    if (F && F.id === cli.id) return r;
+    if (typeof window._yqcQuery !== 'function') return r;
+    F = null; cargandoId = cli.id;
+    leerFicha(cli.id).then(f => {
+      if (cargandoId !== cli.id || !window._presuClienteYiqi || window._presuClienteYiqi.id !== cli.id) return;
+      F = Object.assign(f, { n: cli.n }); cargandoId = null;
+      aplicar(F); refrescar();
+    }).catch(e => { console.warn('[ficha cliente]', e); cargandoId = null; });
+    return r;
+  };
+  // Chips al lado del indicador de habituales
+  const indOrig = window._chIndicadorHTML;
+  window._chIndicadorHTML = function(){
+    let h = indOrig ? indOrig.apply(this, arguments) : '';
+    const c = window._presuClienteYiqi; if (!c) return h;
+    if (!F || F.id !== c.id) return h + (cargandoId === c.id ? '<span class="ch-ficha-chip">⏳ ficha…</span>' : '');
+    const chip = (t, tit, st) => `<span class="ch-ficha-chip" title="${esc(tit)}"${st ? ` style="${st}"` : ''}>${t}</span>`;
+    const iva = COIV[Number(F.cli.COIV_ID_COIV)];
+    if (iva) h += Number(F.cli.COIV_ID_COIV) === 2 ? chip('🧾 Factura A', 'Responsable Inscripto: lleva Factura A', 'background:#fef3c7;color:#92400e;border-color:#f59e0b;') : chip(esc(iva), 'Condición de IVA en Yiqi');
+    const l = LISTA[Number(F.cli.LIDP_ID_LIDP)];
+    if (l) h += chip('💲 ' + esc(l[0]), 'Lista de precios de su ficha en Yiqi');
+    const ee = String((F.ped && F.ped.PEDI_ESTADO_DEL_ENVIO) || '').split('\n')[0].trim();
+    if (ee) h += chip((/^RETIRA/i.test(ee) ? '🏬 ' : '🚚 ') + esc(ee.replace(/^ENVIAR\s*-\s*/i, '').slice(0, 34)), 'Cómo recibió su último pedido' + (F.ped.PEDI_DIRECCION_DE_ENVIO ? ': ' + F.ped.PEDI_DIRECCION_DE_ENVIO : ''));
+    if (F.ped) h += `<button type="button" class="ch-ficha-rep" onclick="_chRepetirUltimo()" title="Suma al pedido los productos de su último pedido de Yiqi">🔁 Repetir último (N° ${esc(F.ped.PEDI_NUMERO_SOLO)}${F.ped.PEDI_FECHA ? ' · ' + fmtF(F.ped.PEDI_FECHA) : ''})</button>`;
+    return h;
+  };
+  async function detalle(pid){
+    const base = ['PEDI_ID_PEDI', 'MATE_CODIGO', 'DEDP_CANTIDAD', 'DEDP_TEXTO_ADICIONAL', 'DEDP_PRECIO_UNITARIO_FINA', 'DEDP_BONIFICACION', 'MATE_NOMBRE'];
+    for (const cols of [base, base.filter(x => x !== 'MATE_NOMBRE'), base.filter(x => x !== 'MATE_NOMBRE' && x !== 'DEDP_BONIFICACION'), ['PEDI_ID_PEDI', 'MATE_CODIGO', 'DEDP_CANTIDAD', 'DEDP_TEXTO_ADICIONAL']]) {
+      try { const j = await Q('DETALLE_DE_PEDIDO', { page: 1, pageSize: 200, columns: cols.map(col), filters: [{ columnName: 'PEDI_ID_PEDI', operator: '=', value: Number(pid) }] }); return (j && j.data) || []; }
+      catch (e) { console.warn('[repetir] columnas', cols, e); }
+    }
+    throw new Error('Yiqi no devolvió los productos del pedido');
+  }
+  window._chRepetirUltimo = async () => {
+    if (!F || !F.ped) return;
+    const ped = F.ped;
+    let det;
+    try { toast('⏳ Leyendo el pedido N° ' + ped.PEDI_NUMERO_SOLO + '…'); det = await detalle(ped.id || ped.ID); }
+    catch (e) { toast('⚠ ' + e.message, 'warn'); return; }
+    const norm = x => String(x || '').trim().toUpperCase().replace(/\s+/g, '');
+    const porNorm = new Map(); catalogoBySku.forEach((it, s) => { if (!it._sinSku) porNorm.set(norm(s), s); });
+    const ok = [], sinSku = [], afuera = [];
+    det.forEach(d => {
+      const cod = norm(d.MATE_CODIGO), qty = Math.max(1, Math.round(Number(d.DEDP_CANTIDAD) || 1));
+      if (cod === '888' || /^88[5-9]$/.test(cod)) { const n = String(d.DEDP_TEXTO_ADICIONAL || d.MATE_NOMBRE || '').trim(); if (n) sinSku.push({ n: n.toUpperCase(), qty, precio: Number(d.DEDP_PRECIO_UNITARIO_FINA) || 0 }); else afuera.push(cod); return; }
+      const s = porNorm.get(cod);
+      const pu = Number(d.DEDP_PRECIO_UNITARIO_FINA) || 0, bo = Number(d.DEDP_BONIFICACION) || 0;
+      if (s) ok.push({ s, qty, ant: pu > 0 ? Math.round(pu * (1 - bo / 100) * 100) / 100 : 0 }); else afuera.push((d.MATE_CODIGO || '?') + (d.MATE_NOMBRE ? ' ' + d.MATE_NOMBRE : ''));
+    });
+    if (!ok.length && !sinSku.length) { toast('⚠ Ninguno de los productos del pedido N° ' + ped.PEDI_NUMERO_SOLO + ' está en el catálogo', 'warn'); return; }
+    const modo = await elegirPrecios(ped, ok, sinSku, afuera);
+    if (!modo) return;
+    ok.forEach(x => {
+      carrito.set(x.s, (carrito.get(x.s) || 0) + x.qty);
+      try { if (modo === 'antes' && x.ant > 0) _preciosManualesCarrito.set(x.s, x.ant); } catch (e) {}
+    });
+    sinSku.forEach(x => {
+      if (!(x.precio > 0)) { afuera.push(x.n + ' (sin precio)'); return; }
+      let key = '888', k = 1;
+      while (carrito.has(key) || (typeof _productosSinSku !== 'undefined' && _productosSinSku[key]) || (catalogoBySku.has(key) && !catalogoBySku.get(key)._sinSku)) { k++; key = '888-' + k; }
+      try { _productosSinSku[key] = { n: x.n, precio: x.precio, ts: Date.now() }; _sinSkuGuardar(); _sinSkuInyectar(); carrito.set(key, x.qty); } catch (e) { console.warn('[repetir] sin SKU', e); }
+    });
+    try { renderCarrito(); } catch (e) {}
+    try { if (typeof _guardarCarritoLS === 'function') _guardarCarritoLS(); } catch (e) {}
+    if (document.getElementById('pedido-full-backdrop')) { try { abrirVistaCompletaPedido(true); } catch (e) {} }
+    toast(`✓ ${ok.length + sinSku.length} producto${ok.length + sinSku.length !== 1 ? 's' : ''} del pedido N° ${ped.PEDI_NUMERO_SOLO} sumados con los precios ${modo === 'antes' ? 'de ese pedido' : 'de hoy'}`);
+  };
+  // Ventana: precios de hoy o los de ese pedido
+  function elegirPrecios(ped, ok, sinSku, afuera){
+    return new Promise(res => {
+      const hoyU = x => { try { const it = catalogoBySku.get(x.s); return it ? precioDe(it) : 0; } catch (e) { return 0; } };
+      const totHoy = ok.reduce((a, x) => a + hoyU(x) * x.qty, 0), conAnt = ok.filter(x => x.ant > 0);
+      const totAnt = ok.reduce((a, x) => a + (x.ant > 0 ? x.ant : hoyU(x)) * x.qty, 0);
+      const sinS = sinSku.reduce((a, x) => a + x.precio * x.qty, 0);
+      const fm = n => (typeof fmtMoney === 'function' ? fmtMoney(n) : '$' + Math.round(n));
+      const hayAnt = conAnt.length > 0;
+      const fila = x => { const it = catalogoBySku.get(x.s), h = hoyU(x); return `<tr><td style="padding:3px 6px 3px 0;">${x.qty} × ${esc(it ? it.n : x.s)}</td><td style="text-align:right;padding:3px 6px;white-space:nowrap;">${x.ant > 0 ? fm(x.ant) : '—'}</td><td style="text-align:right;padding:3px 0 3px 6px;white-space:nowrap;${x.ant > 0 && h > x.ant ? 'color:#dc2626;font-weight:700;' : ''}">${fm(h)}</td></tr>`; };
+      const bd = document.createElement('div'); bd.id = 'rep-bd';
+      bd.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+      const btn = 'border:none;border-radius:12px;padding:12px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;flex:1;';
+      bd.innerHTML = `<div style="background:var(--card,#fff);color:var(--text);border:1px solid var(--border);border-radius:16px;width:100%;max-width:560px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:inherit;">
+        <div style="padding:18px 20px 8px;"><div style="font-size:17px;font-weight:800;">🔁 Repetir pedido N° ${esc(ped.PEDI_NUMERO_SOLO)}${ped.PEDI_FECHA ? ' · ' + fmtF(ped.PEDI_FECHA) : ''}</div>
+        <div style="font-size:12.5px;color:var(--text3);margin-top:4px;">Se suman ${ok.length + sinSku.length} producto${ok.length + sinSku.length !== 1 ? 's' : ''} con las mismas cantidades. Elegí con qué precios.</div></div>
+        <div style="overflow-y:auto;padding:0 20px;font-size:12.5px;"><table style="width:100%;border-collapse:collapse;"><thead><tr style="color:var(--text3);font-size:11px;text-transform:uppercase;"><th style="text-align:left;font-weight:800;">Producto</th><th style="text-align:right;font-weight:800;">En ese pedido</th><th style="text-align:right;font-weight:800;">Hoy</th></tr></thead><tbody>${ok.map(fila).join('')}
+          ${sinSku.map(x => `<tr><td style="padding:3px 6px 3px 0;">${x.qty} × ${esc(x.n)} <small style="color:#7c3aed;">(sin SKU)</small></td><td style="text-align:right;padding:3px 6px;">${fm(x.precio)}</td><td style="text-align:right;padding:3px 0 3px 6px;color:var(--text3);">igual</td></tr>`).join('')}</tbody>
+          <tfoot><tr style="font-weight:800;border-top:1px solid var(--border);"><td style="padding:6px 6px 0 0;">Total</td><td style="text-align:right;padding:6px 6px 0;">${fm(totAnt + sinS)}</td><td style="text-align:right;padding:6px 0 0 6px;">${fm(totHoy + sinS)}</td></tr></tfoot></table>
+          ${afuera.length ? `<div style="margin-top:10px;color:#b45309;font-weight:700;">⚠ No se suman (ya no están en el catálogo): ${esc(afuera.join(', '))}</div>` : ''}
+          ${!hayAnt ? `<div style="margin-top:10px;color:var(--text3);">Yiqi no devolvió los precios de ese pedido: solo se pueden usar los de hoy.</div>` : (conAnt.length < ok.length ? `<div style="margin-top:10px;color:var(--text3);">Los que no tienen precio de ese pedido van con el de hoy.</div>` : '')}
+          <div style="margin-top:8px;color:var(--text3);font-size:11.5px;">Con "precios de ese pedido" quedan como precio puesto a mano: los ves con el lápiz y podés cambiarlos. Como todo precio a mano, se pierden si recargás la página.</div></div>
+        <div style="display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--border);flex-wrap:wrap;">
+          <button type="button" data-m="hoy" style="${btn}background:#0284c7;color:#fff;">Precios de hoy · ${fm(totHoy + sinS)}</button>
+          <button type="button" data-m="antes" ${hayAnt ? '' : 'disabled'} style="${btn}background:#16a34a;color:#fff;${hayAnt ? '' : 'opacity:.45;cursor:not-allowed;'}">Precios de ese pedido · ${fm(totAnt + sinS)}</button>
+          <button type="button" data-m="" style="${btn}flex:0 0 auto;padding:12px 16px;background:transparent;color:var(--text);border:1px solid var(--border);">Cancelar</button>
+        </div></div>`;
+      const fin = m => { bd.remove(); res(m); };
+      bd.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (!b.disabled) fin(b.dataset.m || null); });
+      bd.addEventListener('click', e => { if (e.target === bd) fin(null); });
+      bd.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') fin(null); });
+      document.body.appendChild(bd);
+      setTimeout(() => bd.querySelector('[data-m="hoy"]')?.focus(), 30);
+    });
+  }
+  window._chFicha = () => F; // para pruebas
+  const st = document.createElement('style');
+  st.textContent = `.ch-ficha-chip{display:inline-flex;align-items:center;align-self:center;gap:3px;font-size:11px;font-weight:800;color:var(--text2);background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:2px 8px;margin-left:4px;white-space:nowrap;}
+  .ch-ficha-rep{align-self:center;margin-left:4px;font-size:11.5px;font-weight:800;border:1px solid #0284c7;color:#0284c7;background:transparent;border-radius:999px;padding:3px 10px;cursor:pointer;white-space:nowrap;font-family:inherit;}
+  .ch-ficha-rep:hover{background:#0284c7;color:#fff;}`;
+  document.head.appendChild(st);
+})();
+</script>
 </body>
 </html>
