@@ -845,6 +845,7 @@
   #pdf-pedido-drop-overlay .caja .titulo{font-size:17px;font-weight:800;color:#0f172a;}
   #pdf-pedido-drop-overlay .caja .sub{font-size:12.5px;color:#64748b;margin-top:4px;}
 </style>
+<style id="pyq-tot-css">#pyq-wrap input.pyq-tot{width:250px;}#pyq-wrap input.pyq-tot.on{border-color:#db2777!important;background:#fdf2f8!important;color:#831843!important;font-weight:600;}#pyq-wrap .pyq-totnota{font-size:12px;font-weight:700;color:#9d174d;background:#fce7f3;border:1px solid #f9a8d4;border-radius:4px;padding:3px 8px;white-space:nowrap;}#pyq-wrap .pyq-totnota button{border:none;background:transparent;color:#9d174d;cursor:pointer;font-size:12px;margin-left:4px;padding:0 2px;}</style>
 </head>
 <body class="gate-activo">
 <div id="pdf-pedido-drop-overlay">
@@ -13259,7 +13260,48 @@ document.addEventListener('keydown', (e) => {
     'con devolución':['#9333ea','#fff'], 'a reservar':['#f59e0b','#3b2f00'],
     'esperando 2da validación':['#0ea5e9','#fff'], 'en espera de picking list':['#14b8a6','#fff'], 'asociado a picking list':['#0d9488','#fff']
   };
-  let prefs = { dias: 7, ml: false, q: '', estado: '', sort: 'AUDI_FECHA_ALTA', dir: -1 };
+  let prefs = { dias: 7, ml: false, q: '', tot: '', estado: '', sort: 'AUDI_FECHA_ALTA', dir: -1 };
+  // ── Filtro por Total con descuento: "100.000" (±2 %), "80.000-120.000", ">50.000", "<=30000", "=100000" (exacto) ──
+  function _pyqMonto(t){
+    let x = String(t || '').replace(/[$\s]/g, '').replace(/^ars/i, '');
+    if (!x) return NaN;
+    if (/,/.test(x)) x = x.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+    const k = x.match(/^([\d.]+)k$/i); if (k) return Number(k[1]) * 1000;
+    return /^\d+(\.\d+)?$/.test(x) ? Number(x) : NaN;
+  }
+  function _pyqRangoTot(spec){
+    const t = String(spec || '').trim(); if (!t) return null;
+    let m;
+    if ((m = t.match(/^(>=|=>|>|<=|=<|<|=)\s*(.+)$/))) {
+      const n = _pyqMonto(m[2]); if (isNaN(n)) return null;
+      const op = m[1].replace('=>', '>=').replace('=<', '<=');
+      if (op === '=') return { min: n - 0.5, max: n + 0.5, txt: '= ' + _pyqFm(n) };
+      return op[0] === '>' ? { min: op === '>' ? n + 0.01 : n, max: Infinity, txt: op + ' ' + _pyqFm(n) } : { min: -Infinity, max: op === '<' ? n - 0.01 : n, txt: op + ' ' + _pyqFm(n) };
+    }
+    if ((m = t.match(/^(.+?)\s*(?:-|–|\ba\b|hasta|\.\.)\s*(.+)$/i))) {
+      const a = _pyqMonto(m[1]), b = _pyqMonto(m[2]);
+      if (!isNaN(a) && !isNaN(b)) { const lo = Math.min(a, b), hi = Math.max(a, b); return { min: lo, max: hi, txt: 'entre ' + _pyqFm(lo) + ' y ' + _pyqFm(hi) }; }
+    }
+    const n = _pyqMonto(t); if (isNaN(n) || n <= 0) return null;
+    return { min: Math.floor(n * 0.98), max: Math.ceil(n * 1.02), txt: '≈ ' + _pyqFm(n) + ' (±2 %)' };
+  }
+  const _pyqFm = n => '$' + Math.round(n).toLocaleString('es-AR');
+  // Lo escrito en "Buscar" que empieza con $ también se toma como total ("$100.000")
+  // También sin $: "100.000", "100.000,50", "100k", ">50000", "80.000-120.000" son montos.
+  // Un número solo sin puntos ("100000", "48023") busca por N° de pedido Y por total (±2 %).
+  const _pyqQTxt = () => String(prefs.q || '').trim().replace(/^\$\s*/, '');
+  const _pyqQEsTot = () => {
+    const q = String(prefs.q || '').trim(); if (!q) return false;
+    if (/^\$/.test(q)) return !!_pyqRangoTot(_pyqQTxt());
+    if (/^\d+$/.test(q)) return false; // número solo: N° de pedido o total (ver _pyqQNumTot)
+    return /^[\d.,\s<>=\-–ka]+$/i.test(q) && /\d/.test(q) && /[.,<>=\-–k]|\sa\s/i.test(q) && !!_pyqRangoTot(q);
+  };
+  const _pyqQNumTot = () => { const q = String(prefs.q || '').trim(); return /^\d{3,}$/.test(q) ? _pyqRangoTot(q) : null; };
+  function _pyqTotActivo(){
+    if (_pyqQEsTot()) return _pyqRangoTot(_pyqQTxt());
+    return _pyqRangoTot(prefs.tot);
+  }
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(LS_PREFS) || '{}')); } catch(e) {}
   // Orden por defecto: fecha de creación, del más reciente al más antiguo (se aplica una vez a lo guardado)
   if (!prefs.ordenFechaV1) { prefs.sort = 'AUDI_FECHA_ALTA'; prefs.dir = -1; prefs.ordenFechaV1 = true; try { localStorage.setItem(LS_PREFS, JSON.stringify(prefs)); } catch(e) {} }
@@ -13381,18 +13423,21 @@ document.addEventListener('keydown', (e) => {
     const dia = isoDia(desde);
     const base = [{ c: 'PEDI_FECHA', op: '>=', v: dia }];
     if (!prefs.ml) base.push({ c: 'EXTE_ID_EXTE', op: '!=', v: 2 });
-    const q = String(qForzado != null ? qForzado : (prefs.q || '')).trim();
+    const _rt = _pyqTotActivo();
+    if (_rt) { if (isFinite(_rt.min)) base.push({ c: 'PEDI_TOTAL', op: '>=', v: Math.max(0, _rt.min) }); if (isFinite(_rt.max)) base.push({ c: 'PEDI_TOTAL', op: '<=', v: _rt.max }); }
+    const q = _pyqQEsTot() && qForzado == null ? '' : String(qForzado != null ? qForzado : (prefs.q || '')).trim();
     truncadoLargo = false;
     const consultas = [];
     if (q) {
       if (/^\d{3,}$/.test(q)) consultas.push([{ c: 'PEDI_NUMERO_SOLO', op: '=', v: Number(q) }]);
+      { const rq = qForzado == null && !_rt ? _pyqQNumTot() : null; if (rq) consultas.push([{ c: 'PEDI_TOTAL', op: '>=', v: rq.min }, { c: 'PEDI_TOTAL', op: '<=', v: rq.max }]); }
       if (q.length >= 3) {
         consultas.push([{ c: 'CLIE_NOMBRE', op: 'LIKE', v: q }], [{ c: 'PEDI_RAZON_SOCIAL', op: 'LIKE', v: q }], [{ c: 'PEDI_OBSERVACIONES', op: 'LIKE', v: q }]);
         const vids = Object.entries(MAP_VEHA).filter(([, n]) => String(n).toLowerCase().includes(q.toLowerCase())).map(([k]) => Number(k));
         if (vids.length) consultas.push([{ c: 'VEHA_ID_VEHA', op: 'IN', v: vids }]);
       }
       if (!consultas.length) return [];
-    } else if (prefs.vend || prefs.orig) {
+    } else if (prefs.vend || prefs.orig || _rt) {
       const fv = [];
       if (prefs.vend) fv.push({ c: 'VEHA_ID_VEHA', op: '=', v: Number(prefs.vend) });
       if (prefs.orig) fv.push({ c: 'EXTE_ID_EXTE', op: '=', v: Number(prefs.orig) });
@@ -13403,7 +13448,7 @@ document.addEventListener('keydown', (e) => {
     let out = [], okAlguna = false, ultimoErr;
     for (const extra of consultas) {
       try {
-        const lote = await traerTodo(H, QCOLS, base.concat(extra), q || prefs.vend || prefs.orig ? 5 : 10);
+        const lote = await traerTodo(H, QCOLS, base.concat(extra), q || prefs.vend || prefs.orig || _rt ? 5 : 10);
         okAlguna = true; out = out.concat(lote);
         if (!q && !prefs.vend && !prefs.orig && lote.length >= 2000) truncadoLargo = true;
       } catch(e) { ultimoErr = e; console.warn('[pedidosYiqi] búsqueda larga falló:', extra, e.message); }
@@ -13807,7 +13852,7 @@ document.addEventListener('keydown', (e) => {
   function filtradas() {
     acNota = null;
     const r = filtradasBase();
-    if (r.length || !prefs.q.trim()) return r;
+    if (r.length || !prefs.q.trim() || _pyqQEsTot()) return r;
     const corr = corregirBusqueda(prefs.q);
     if (!corr) return r;
     const r2 = filtradasBase(corr);
@@ -13815,8 +13860,11 @@ document.addEventListener('keydown', (e) => {
     return r;
   }
   function filtradasBase(qForzado) {
-    const q = String(qForzado != null ? qForzado : prefs.q).trim().toLowerCase();
+    const q = _pyqQEsTot() && qForzado == null ? '' : String(qForzado != null ? qForzado : prefs.q).trim().toLowerCase();
+    const rt = _pyqTotActivo(), rq = qForzado == null ? _pyqQNumTot() : null;
     let out = rows.filter(r => {
+      if (rt) { const t = Number(r.PEDI_TOTAL); if (!(t >= rt.min && t <= rt.max)) return false; }
+      if (rq) { const t = Number(r.PEDI_TOTAL); if (t >= rq.min && t <= rq.max) return true; }
       if (prefs.estado && estadoVer(r.DESC_ESTADO || '') !== estadoVer(prefs.estado)) return false;
       if (prefs.vend && String(r.VEHA_ID_VEHA ?? '') !== String(prefs.vend)) return false;
       if (prefs.orig && String(r.EXTE_ID_EXTE ?? '') !== String(prefs.orig)) return false;
@@ -13906,7 +13954,8 @@ document.addEventListener('keydown', (e) => {
         </select>
         <select data-a="vend" title="Vendedor"><option value="">Todos los vendedores</option>${Object.entries(rows.reduce((m, r) => { const k = r.VEHA_ID_VEHA; if (k != null) m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => String(MAP_VEHA[a[0]] || '#' + a[0]).localeCompare(String(MAP_VEHA[b[0]] || '#' + b[0]))).map(([k, n]) => `<option value="${esc(k)}" ${String(prefs.vend) === String(k) ? 'selected' : ''}>${esc(MAP_VEHA[k] || 'Vendedor #' + k)} (${n})</option>`).join('')}</select>
         <select data-a="orig" title="Origen del pedido"><option value="">Todos los orígenes</option>${Object.entries(rows.reduce((m, r) => { const k = r.EXTE_ID_EXTE; if (k != null) m[k] = (m[k] || 0) + 1; return m; }, prefs.orig ? { [prefs.orig]: 0 } : {})).sort((a, b) => String(MAP_EXTE[a[0]] || '#' + a[0]).localeCompare(String(MAP_EXTE[b[0]] || '#' + b[0]))).map(([k, n]) => `<option value="${esc(k)}" ${String(prefs.orig) === String(k) ? 'selected' : ''}>${esc(MAP_EXTE[k] || 'Origen #' + k)} (${n})</option>`).join('')}</select>
-        <input type="text" class="pyq-q" data-a="q" placeholder="Buscar nro, cliente, observaciones… (Retroceso)" value="${esc(prefs.q)}">
+        <input type="text" class="pyq-q" data-a="q" placeholder="Buscar nro, cliente, monto, observaciones… (Retroceso)" value="${esc(prefs.q)}">
+        <input type="text" class="pyq-tot${_pyqTotActivo() ? ' on' : ''}" data-a="tot" placeholder="Total $ (100.000 · 80.000-120.000 · >50.000)" title="Filtra por Total con descuento.&#10;100.000 → entre $98.000 y $102.000 (±2 %)&#10;=100000 → exacto&#10;80.000-120.000 → entre esos montos&#10;>50.000 o <30.000 → más o menos que…&#10;También podés escribir $100.000 en Buscar." value="${esc(prefs.tot || '')}">${!_pyqTotActivo() && _pyqQNumTot() ? `<span class="pyq-totnota" title="Un número solo busca el N° de pedido y también los pedidos con ese total (±2 %). Para buscar solo montos escribí 100.000 o $100000">N° ${esc(prefs.q.trim())} o total ${esc(_pyqQNumTot().txt)}</span>` : ''}${_pyqTotActivo() ? `<span class="pyq-totnota">Total ${esc(_pyqTotActivo().txt)}${prefs.tot ? ' <button type="button" data-a="totx" title="Quitar el filtro de total">✕</button>' : ''}</span>` : ''}
         <label class="pyq-chk"><input type="checkbox" data-a="ml" ${prefs.ml ? 'checked' : ''}> Incluir MercadoLibre</label>
         <span style="position:relative;display:inline-block;"><button class="pyq-btn sec" data-a="cols">⚙ Columnas</button>${colsAbierto ? panelCols() : ''}</span>
         ${acNota ? `<div class="pyq-acnota">${window._acNotaHTML(acNota.orig, acNota.corr, 'window._pyqAcExacto()', null)}</div>` : ''}<span class="pyq-info">${prefs.dias > 31 ? `<span style="color:#fcd34d">${prefs.q ? 'Búsqueda en Yiqi · ' : (prefs.vend || prefs.orig ? '' : (truncadoLargo ? 'Mostrando los 2000 más recientes — escribí en el buscador para buscar en todo el período · ' : 'Escribí en el buscador para buscar en todo el período · '))}</span>` : ''}${lista.length} de ${rows.length} pedidos${hace != null ? ` · actualizado ${hace < 1 ? 'recién' : 'hace ' + hace + ' min'}` : ''} · <span style="color:#a78bfa">✎</span> = editable (clic en la celda) · ↑ ↓ ← → moverse · Shift + ← → costados · Enter editar / guardar · Shift + Enter o clic = ficha del pedido</span>
@@ -14336,6 +14385,7 @@ document.addEventListener('keydown', (e) => {
     if (mv) { const o = ordenCols(); return moverCol(mv.dataset.colmove, o.indexOf(mv.dataset.colmove) + Number(mv.dataset.d)); }
     if (e.target.closest('.pyq-colpanel')) return;
     if (a && a.dataset.a === 'refresh') return refrescar(true);
+    if (a && a.dataset.a === 'totx') { prefs.tot = ''; pag = 1; savePrefs(); if (prefs.dias > 31) { lastTs = 0; refrescar(false); } return render(); }
     if (a && a.dataset.a === 'crm') return cerrarPanel();
     if (a && a.dataset.a === 'login') {
       const u = document.getElementById('pyq-u').value.trim(), p = document.getElementById('pyq-p').value;
@@ -14387,6 +14437,12 @@ document.addEventListener('keydown', (e) => {
   });
   document.addEventListener('dragend', () => { dragCol = null; document.querySelectorAll('#pyq-wrap .drag-over').forEach(x => x.classList.remove('drag-over')); });
   document.addEventListener('input', e => {
+    if (e.target.dataset && e.target.dataset.a === 'tot' && e.target.closest('#pyq-wrap')) {
+      prefs.tot = e.target.value; pag = 1; savePrefs(); clearTimeout(qT);
+      qT = setTimeout(() => { const pos = e.target.selectionStart;
+        if (prefs.dias > 31) { clearTimeout(qLargoT); qLargoT = setTimeout(() => { lastTs = 0; refrescar(false).then(() => { const n = document.querySelector('#pyq-wrap [data-a="tot"]'); if (n) { n.focus(); const L = n.value.length; n.setSelectionRange(L, L); } }); }, 700); }
+        render(); const n = document.querySelector('#pyq-wrap [data-a="tot"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250);
+    }
     if (e.target.dataset && e.target.dataset.a === 'q' && e.target.closest('#pyq-wrap')) {
       prefs.q = e.target.value; pag = 1; savePrefs(); clearTimeout(qT);
       qT = setTimeout(() => { const pos = e.target.selectionStart;
